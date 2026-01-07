@@ -13,7 +13,7 @@
 NAME = ircserv
 
 RM = rm -rf
-CC = c++
+CC = clang++
 CFLAGS = -g -std=c++98 -Wall -Wextra -Werror
 SRC =	main.cpp \
 		MiniIRCd.cpp \

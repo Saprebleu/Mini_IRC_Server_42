@@ -19,25 +19,25 @@
 -> Code Architecture, better practice
 
     • use if/else to detect errors in main.cpp (instead of try/catch) 
-      =>
+      => Raphaël
     • in MiniIRCd.cpp , MiniIRCd::run() : put try/catch in the server loop
       to detect sudden changes (ex: a client is disconnecting)
-      =>
+      => Raphaël
     • in main.cpp, parseArgs() function : ports must be > 1024 : [1-1024] are reserved
-      =>
+      => Raphaël
     • in MiniIRCd.cpp : all fcntl() function calls must follow the subject requirements
-      =>
+      => Raphaël
     • in MiniIRCd.cpp, for all sendLine() calls : use std::ostringstream instead of const strings
-      => 
+      => Raphaël
     • in MiniIRCd.cpp, in handle_ ...join(), ...mode(), ...quit(), ...kick() etc.
       we use a loop to send a msg to all group members when one of them
       made a change : we should make a common function for it -> more readable
-      => 
+      => Raphaël
     • for homogeneity in MiniIRCd.* : in member functions, should we use "const int& fd"
       or "int fd"? -> in handle_quit(), using a reference caused a valgrind problem
-      => Jeanne (and ... ?)
+      => Jeanne
     • should we verify all the lib C/C++ functions' returned values ?
-      => Jeanne (and ... ?)   
+      => Jeanne   
     /?\ should we use a certain norm in all of our code, for homogeneity ?
 
 -> Add functionnalities
@@ -53,12 +53,12 @@
       reconnects them, and sometimes renames them by adding "_",
       and often after that, their previous nickname is already taken by
       a "ghost" user
-    => Jeanne (and ... ?)
+    => Jeanne
     • in MiniIRCd.cpp, in run() and handle_use(): we can
       add each user's real IP address (instead of writing "localhost" automatically)
-    => Jeanne (and ... ?)
+    => Raphaël (and Jeanne ?)
 
--> Bonus Part  => Jeanne (and ... ?)
+-> Bonus Part  => Jeanne and Raphaël
 
     • Implement an IRC bot (what does it need to do? ...)
     • How to share files with IRC? (test on DALnet/liberachat first)
