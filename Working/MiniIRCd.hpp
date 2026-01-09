@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2025/12/11 12:19:18 by dgerhard         ###   ########.fr       */
+/*   Updated: 2026/01/09 15:06:02 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -87,6 +87,7 @@ private:
 	void handle_invite(const IRCMessage& msg, const int inviter_fd);
 	void handle_kick(const IRCMessage& msg, const int kicker_fd);
 	void handle_topic(const IRCMessage& msg, const int client_fd);
+	void handle_command(const std::string cmd, const IRCMessage msg, int client_fd, User actual_user);
 
 };
 

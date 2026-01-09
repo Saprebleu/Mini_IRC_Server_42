@@ -6,39 +6,49 @@
 #    By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/04 09:45:40 by dgerhard          #+#    #+#              #
-#    Updated: 2025/11/18 16:09:47 by dgerhard         ###   ########.fr        #
+#    Updated: 2026/01/09 13:08:37 by rbaticle         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME = ircserv
 
 RM = rm -rf
-CC = clang++
-CFLAGS = -g -std=c++98 -Wall -Wextra -Werror
-SRC =	main.cpp \
-		MiniIRCd.cpp \
-		IRCParser.cpp \
-		Channel.cpp \
-		User.cpp
-		
+CC = c++
+CFLAGS = -std=c++98 -Wall -Wextra -Werror
+SRC = main.cpp \
+	  MiniIRCd.cpp \
+	  IRCParser.cpp \
+	  Channel.cpp \
+	  User.cpp
+
+OBJS_DIR = .objs/
 OBJ = $(SRC:.cpp=.o)
+OBJS = $(addprefix $(OBJS_DIR), $(OBJ))
 
 all: $(NAME)
 
-$(NAME): $(OBJ)
-	@$(CC) $(SRC) $(CFLAGS) -o $(NAME)
+$(NAME): $(OBJS)
+	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
 	@echo ":D"
 
-%.o: %.cpp
-	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJS_DIR)%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -o $@ -c $<
+
+fsan:
+	$(CC) $(CFLAGS) -g3 -fsanitize=address $(SRC) -o $(NAME)
+
+debug:
+	$(CC) $(CFLAGS) -g3 $(SRC) -o $(NAME)
 
 clean:
-	@$(RM) $(OBJ)
+	$(RM) $(OBJS_DIR)
 
 fclean: clean
-	@$(RM) $(NAME)
+	$(RM) $(NAME)
 
-re: fclean all
+re: fclean
+	@make all --no-print-directory
 
 test: all
 	./$(NAME)

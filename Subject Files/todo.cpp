@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/25 14:16:15 by dgerhard          #+#    #+#             */
-/*   Updated: 2025/12/29 14:25:36 by dgerhard         ###   ########.fr       */
+/*   Updated: 2026/01/09 14:49:10 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,21 +18,22 @@
 
 -> Code Architecture, better practice
 
-    • use if/else to detect errors in main.cpp (instead of try/catch) 
-      => Raphaël
-    • in MiniIRCd.cpp , MiniIRCd::run() : put try/catch in the server loop
+NOTE: • use if/else to detect errors in main.cpp (instead of try/catch) 
+      => Raphaël (DONE)
+TODO: • in MiniIRCd.cpp , MiniIRCd::run() : put try/catch in the server loop
       to detect sudden changes (ex: a client is disconnecting)
       => Raphaël
-    • in main.cpp, parseArgs() function : ports must be > 1024 : [1-1024] are reserved
+TODO: • in main.cpp, parseArgs() function : ports must be >= 1024 : [1-1023] are reserved
       => Raphaël
-    • in MiniIRCd.cpp : all fcntl() function calls must follow the subject requirements
+TODO: • in MiniIRCd.cpp : all fcntl() function calls must follow the subject requirements
       => Raphaël
-    • in MiniIRCd.cpp, for all sendLine() calls : use std::ostringstream instead of const strings
+TODO: • in MiniIRCd.cpp, for all sendLine() calls : use std::ostringstream instead of const strings
       => Raphaël
-    • in MiniIRCd.cpp, in handle_ ...join(), ...mode(), ...quit(), ...kick() etc.
+TODO: • in MiniIRCd.cpp, in handle_ ...join(), ...mode(), ...quit(), ...kick() etc.
       we use a loop to send a msg to all group members when one of them
       made a change : we should make a common function for it -> more readable
       => Raphaël
+
     • for homogeneity in MiniIRCd.* : in member functions, should we use "const int& fd"
       or "int fd"? -> in handle_quit(), using a reference caused a valgrind problem
       => Jeanne

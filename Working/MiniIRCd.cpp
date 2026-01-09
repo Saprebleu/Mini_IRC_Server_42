@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2025/12/29 14:01:56 by dgerhard         ###   ########.fr       */
+/*   Updated: 2026/01/09 15:06:49 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -1148,7 +1148,119 @@ void MiniIRCd::handle_invite(const IRCMessage& msg, const int inviter_fd)
 	return ;
 }
 
+void	MiniIRCd::handle_command(const std::string cmd, const IRCMessage msg,
+		int client_fd, User actual_user) {
+	if (cmd == "PING") {
+		handle_ping(msg, client_fd);
+	} else if (cmd == "CAP") {
+		handle_cap(msg, client_fd);
+	} else if (cmd == "PASS") {
+		if (!handle_pass(msg, client_fd, i))
+			break;
+	} else if (cmd == "NICK") {
+		// Test in case of wrong PSWD -> the user has quit
+		// but IRSSI tries to register with /nick and /user
+		// Also, the client retries several /nick commands
+		// even after registration, so :
 
+		// this->usr_it_ = this->users_.find(client_fd);
+		// if (this->usr_it_ != this->users_.end()
+		// 	&& !this->usr_it_->second.registered)
+		handle_nick(msg, client_fd);
+		// else
+		//  	break ;
+	} else if (cmd == "USER") {
+		// Test in case of wrong PSWD -> the user has quit
+		// but IRSSI tries to register with /nick and /user anyway,
+		// so those verifications help 
+
+		// this->usr_it_ = this->users_.find(client_fd);
+		// if (this->usr_it_ == this->users_.end()
+		// 	&& !this->usr_it_->second.registered)
+		handle_user(msg, client_fd);
+		// else
+		//  	break;
+	} else if (cmd == "OPER") {
+		handle_oper(actual_user, msg);
+	} else if (cmd == "JOIN") {
+		// /!\ Join should handle several channels with eventual pswds
+		// example : JOIN #channel,#channel2 pswd,pswd2(or nothing as pswd)
+		// https://modern.ircdocs.horse/#join-message 
+		// How to handle it inside IRCMessage?
+		handle_join(msg, client_fd);
+	} else if (cmd == "PART") {
+		handle_part(msg, client_fd);
+	} else if (cmd == "WHO") {
+		handle_who(msg, client_fd);
+	} else if (cmd == "WHOIS") {
+		std::ostringstream os;
+		usr_it_ = users_.find(client_fd);
+		if (usr_it_ == users_.end())
+		{
+			// ERR_NOSUCHNICK (401) 
+			std::cout << "Réponse négative à WHOIS:\n";
+			os << ":miniircd 401 ";
+			os << msg.params[0];
+			os << " :No such nick/channel";
+			sendLine(client_fd, os.str());
+			std::cout << os.str() << std::endl;
+
+			os.str("");
+			os.clear();
+		}
+		else
+	{
+			std::cout << "Réponse à WHOIS:\n";
+			// RPL_WHOISREGNICK (307)
+			os << ":miniircd 3O7 " << msg.params[0] << " :has identified for this nick";
+			sendLine(client_fd, os.str());
+			std::cout << os.str() << std::endl;
+
+			os.str("");
+			os.clear();
+
+			// RPL_ENDOFWHOIS (318)
+			os << ":miniircd 318 ";
+			os << msg.params[0];
+			os << " :End of /WHOIS list";
+			sendLine(client_fd, os.str());
+			std::cout << os.str() << std::endl;
+
+			os.str("");
+			os.clear();
+		} 
+
+	} else if (cmd == "PRIVMSG") {
+		handle_privmsg(msg, client_fd);
+	} else if (cmd == "MODE") {
+		// MODE can also be called on users 
+		// we should ignore it.
+		// ex : "MODE dan +i" = Setting the "invisible" user mode on dan.
+
+		// in handle_mode() params :
+		// I am using an instance of User instead of just his fd (client_fd).
+		// Beacause I will need client's fd to send him replies from the server(sendLine),
+		// and in each Channel, users are stored by their names : the Channel
+		// will need to print their names and send to other users, know who is invited...						
+		handle_mode(actual_user, msg);
+	} else if (cmd == "TOPIC") {
+		handle_topic(msg, client_fd);
+	} else if (cmd == "INVITE") {
+		handle_invite(msg, client_fd);
+	} else if (cmd == "KICK") {
+		handle_kick(msg, client_fd);
+	} else if (cmd == "QUIT") {
+		handle_quit(client_fd, i);
+		std::cout << "quit break\n";
+		break;
+	} else if (cmd == "KILL") {
+		handle_kill(client_fd, msg);
+		std::cout << "kill break, killer fd :" << client_fd << "\n";
+		break;
+	} else {
+		sendLine(client_fd, std::string(":miniircd NOTICE * :Unknown command ") + cmd);
+	}
+}
 
 int MiniIRCd::run()
 {
@@ -1287,6 +1399,7 @@ int MiniIRCd::run()
 						IRCMessage msg = parseLine(line);
 						std::string cmd = msg.command;
 						for (size_t u=0; u<cmd.size(); ++u) cmd[u] = toupper(cmd[u]);
+						handle_command(cmd, msg, client_fd, actual_user);
 
 						//put all this into "handle_command"
 						if (cmd == "PING") {
