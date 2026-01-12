@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/25 14:16:15 by dgerhard          #+#    #+#             */
-/*   Updated: 2025/12/29 14:25:36 by dgerhard         ###   ########.fr       */
+/*   Updated: 2026/01/12 20:47:28 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,45 +18,45 @@
 
 -> Code Architecture, better practice
 
-    • use if/else to detect errors in main.cpp (instead of try/catch) 
-      => Raphaël
-    • in MiniIRCd.cpp , MiniIRCd::run() : put try/catch in the server loop
-      to detect sudden changes (ex: a client is disconnecting)
-      => Raphaël
-    • in main.cpp, parseArgs() function : ports must be > 1024 : [1-1024] are reserved
-      => Raphaël
-    • in MiniIRCd.cpp : all fcntl() function calls must follow the subject requirements
-      => Raphaël
-    • in MiniIRCd.cpp, for all sendLine() calls : use std::ostringstream instead of const strings
-      => Raphaël
-    • in MiniIRCd.cpp, in handle_ ...join(), ...mode(), ...quit(), ...kick() etc.
-      we use a loop to send a msg to all group members when one of them
-      made a change : we should make a common function for it -> more readable
-      => Raphaël
-    • for homogeneity in MiniIRCd.* : in member functions, should we use "const int& fd"
-      or "int fd"? -> in handle_quit(), using a reference caused a valgrind problem
-      => Jeanne
-    • should we verify all the lib C/C++ functions' returned values ?
-      => Jeanne   
-    /?\ should we use a certain norm in all of our code, for homogeneity ?
+NOTE: • use if/else to detect errors in main.cpp (instead of try/catch) 
+		=> Raphaël (DONE)
+NOTE: • in MiniIRCd.cpp , MiniIRCd::run() : put try/catch in the server loop
+		to detect sudden changes (ex: a client is disconnecting)
+		=> Raphaël (DONE)
+NOTE: • in main.cpp, parseArgs() function : ports must be >= 1024 : [1-1023] are reserved
+		=> Raphaël (DONE)
+NOTE: • in MiniIRCd.cpp : all fcntl() function calls must follow the subject requirements
+		=> Raphaël (DONE)
+NOTE: • in MiniIRCd.cpp, for all sendLine() calls : use std::ostringstream instead of const strings
+		=> Raphaël (DONE)
+NOTE: • in MiniIRCd.cpp, in handle_ ...join(), ...mode(), ...quit(), ...kick() etc.
+		we use a loop to send a msg to all group members when one of them
+		made a change : we should make a common function for it -> more readable
+		=> Raphaël (DONE)
+TODO: • for homogeneity in MiniIRCd.* : in member functions, should we use "const int& fd"
+		or "int fd"? -> in handle_quit(), using a reference caused a valgrind problem
+		=> Jeanne
+TODO: • should we verify all the lib C/C++ functions' returned values ?
+		=> Jeanne   
+NOTE: /?\ should we use a certain norm in all of our code, for homogeneity ?
 
 -> Add functionnalities
 
-    • in MiniIRCd.cpp, we should allow handle_join to be performed for
-      several channels at once + some channels will require keys (set with /mode)
-      (ex : /join #channel1,#channel2 key1,key2 )
-      https://modern.ircdocs.horse/#join-message
-    => Jeanne
-    • in MiniIRCd.cpp, handle_join() should show users' list at each connection
-    => Jeanne
-    • find out, why IRSSI suddenly disconnects clients, then
-      reconnects them, and sometimes renames them by adding "_",
-      and often after that, their previous nickname is already taken by
-      a "ghost" user
-    => Jeanne
-    • in MiniIRCd.cpp, in run() and handle_use(): we can
-      add each user's real IP address (instead of writing "localhost" automatically)
-    => Raphaël (and Jeanne ?)
+TODO: • in MiniIRCd.cpp, we should allow handle_join to be performed for
+		several channels at once + some channels will require keys (set with /mode)
+		(ex : /join #channel1,#channel2 key1,key2 )
+		https://modern.ircdocs.horse/#join-message
+		=> Jeanne
+TODO: • in MiniIRCd.cpp, handle_join() should show users' list at each connection
+		=> Jeanne
+TODO: • find out, why IRSSI suddenly disconnects clients, then
+		reconnects them, and sometimes renames them by adding "_",
+		and often after that, their previous nickname is already taken by
+		a "ghost" user
+		=> Jeanne
+TODO: • in MiniIRCd.cpp, in run() and handle_use(): we can
+		add each user's real IP address (instead of writing "localhost" automatically)
+		=> Raphaël (and Jeanne ?)
 
 -> Bonus Part  => Jeanne and Raphaël
 
