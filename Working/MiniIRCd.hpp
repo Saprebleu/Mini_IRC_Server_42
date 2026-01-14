@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   MiniIRCd.hpp                                       :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/12 12:55:27 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/14 13:42:35 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,6 +17,8 @@
 #include <sstream>
 #include <algorithm>
 #include <csignal>
+
+#define MAX_NICKLEN 10
 
 struct IRCMessage;
 class Channel;
@@ -75,7 +77,8 @@ private:
 	void handle_ping(const IRCMessage& msg, const int& fd);
 	bool handle_pass(const IRCMessage& msg, const int& fd, int i);
 	void handle_nick(const IRCMessage& msg, const int& fd);
-	void handle_user(const IRCMessage& msg, const int& fd);
+	bool nickname_verified(std::string& newnick, int fd);
+	bool handle_user(const IRCMessage& msg, const int& fd);
 	void handle_join(const IRCMessage& msg, const int& fd);
 	void handle_part(const IRCMessage& msg, const int& fd);
 	void handle_privmsg(const IRCMessage& msg, const int& fd);

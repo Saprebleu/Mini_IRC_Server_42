@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   MiniIRCd.cpp                                       :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/12 20:48:23 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/14 14:39:43 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -212,87 +212,155 @@ void MiniIRCd::handle_ping(const IRCMessage& msg, const int& fd)
 	}
 }
 
-void MiniIRCd::handle_nick(const IRCMessage& msg, const int& fd)
+bool MiniIRCd::nickname_verified(std::string& newnick, int fd)
 {
-
-	std::string newnick;
-	if (!msg.params.empty())
-		newnick = msg.params[0];
-	if (newnick.empty()) {
-		sendLine(fd, "431 * :No nickname given");
+	if (!((newnick[0] >= 'A' && newnick[0] <= 'Z')
+		|| (newnick[0] >= 'a' && newnick[0] <= 'z')))
+	{
+		sendLine(fd, ":MiniIRCd 432 " + newnick + " :Erroneus nickname " + newnick);
+		return false;
 	}
-	else {
-		if (newnick[0] == ':')
-			newnick = newnick.substr(1);
-
-		if (nick_map_.find(newnick) != nick_map_.end()) {
-			std::ostringstream os;
-			os << "433 * " + newnick + " :Nickname is already in use";
-			sendLine(fd, os.str());
-		} else {
-			User& u = users_.at(fd);
-			if (!server_password_.empty() && !u.pass_ok) {
-				sendLine(fd, "464 * :Password required");
-				return ;
-			}
-			std::string orignick = u.nick;
-			if (!u.nick.empty())
-				nick_map_.erase(orignick);
-
-			u.nick = newnick;
-			nick_map_[newnick] = fd;
-			// if (!u.user.empty() && !u.registered)
-			// {
-				u.registered = true;
-			// 	send_numeric(fd, u.nick, 001, ":Welcome to miniircd, made by Jeanne and Dean");
-			// }
-			// else
-			// {
-				// Tell the other users that smbdy changed his nick
-				this->usr_it_ = users_.begin();
-				while (this->usr_it_ != users_.end()) {
-					std::ostringstream nick_change;
-					nick_change << ":" << orignick << "!~" << u.user << "@localhost NICK :" << newnick;
-					sendLine(this->usr_it_->first, nick_change.str());
-					this->usr_it_++;
-				}
-				// Confirm to the user himself
-				if (u.nick.empty()) {
-					std::ostringstream	os;
-					os << nick_or_fd(u) << " NICK : " + newnick;
-					sendLine(fd, os.str());
-				} else {
-					std::ostringstream	os;
-					os << orignick + " NICK : " + newnick;
-					sendLine(fd, os.str());
-				}
-
-				send_numeric(fd, u.nick, 001, ":Welcome to miniircd, made by Jeanne and Dean");
-			// }
+	
+	newnick.resize(MAX_NICKLEN);
+	for (size_t i = 0; i < newnick.size(); ++i)
+	{
+		char ch = newnick[i];
+		if (!isalnum(ch) &&
+				(ch != '[' && ch != ']' &&
+				ch != '{' && ch != '}' &&
+				ch != '|' && ch != '\\'
+			))
+		{
+			newnick.resize(i);
+			break;
 		}
 	}
+	return true;
 }
 
-void MiniIRCd::handle_user(const IRCMessage& msg, const int& fd)
+void MiniIRCd::handle_nick(const IRCMessage& msg, const int& fd)
 {
-	if (msg.params.size() < 3) {
-		sendLine(fd, "461 USER :Not enough parameters");
+	std::string newnick;
+	std::string orignick;
+	std::ostringstream os;
+
+	if (!msg.params.empty())
+		newnick = msg.params[0];
+	else
+	{
+		// for '/nick "" '
+		sendLine(fd, ":MiniIRCd 431 * :No nickname given");
 		return;
+	}
+
+	if (newnick[0] == ':')
+		newnick = newnick.substr(1);
+	if (nick_map_.find(newnick) != nick_map_.end())
+	{
+		os << ":MiniIRCd 433 * ";
+		os << newnick;
+		os << " :Nickname is already in use";
+		sendLine(fd, os.str());
+		return ;
+	}
+	
+	User& u = users_.at(fd);
+	if (!server_password_.empty() && !u.pass_ok)
+	{
+		sendLine(fd, ":MiniIRCd 464 * :Password required to set your nickname");
+		return ;
+	}
+	// nickname syntax verification
+	if (!nickname_verified(newnick, fd))
+		return ;
+
+	orignick = u.nick;
+	u.nick = newnick;
+	// First registration
+	if (orignick.empty() && !u.registered && !newnick.empty())
+	{
+		IRCMessage msg_for_user;
+		msg_for_user.params.push_back(newnick); 
+		msg_for_user.trailing = newnick;
+		
+		// The first nickname is set only if user registration succeeded
+		if (handle_user(msg_for_user, fd))
+		{
+			os << ":" << newnick << " NICK :" << newnick;
+			sendLine(fd, os.str());
+		}
+		else
+		{
+			u.nick = "";
+			return ; 
+		}
+	}
+	else // Tell the other users that smbdy changed his nick
+	{
+		std::ostringstream nick_change;
+
+		this->usr_it_ = users_.begin();
+		while (this->usr_it_ != users_.end())
+		{
+			int another_user = this->usr_it_->first;
+			nick_change.str("");
+			nick_change.clear();
+			nick_change << ":" << orignick;
+			nick_change << "!~" << u.user;
+			nick_change << "@localhost NICK :";
+			nick_change << newnick;
+			sendLine(another_user, nick_change.str());
+			this->usr_it_++;
+		}
+	}
+
+	// SUCCESS, update nick_map_
+	if (!orignick.empty())
+		nick_map_.erase(orignick);
+	nick_map_[newnick] = fd;
+	return ;
+}
+
+// Syntax example :
+// USER username 0 * username
+// USER <username> <mode> <unused> <realname>
+// The <username> is stored in msg.params[0], the <realname> in msg.trailing.
+// The following parameters don't matter :
+// <mode> : 0-8 , 0 = no special mode .
+// <unused> : often written as "*" .
+bool MiniIRCd::handle_user(const IRCMessage& msg, const int& fd)
+{
+	// if (msg.params.size() < 3) {
+	if (msg.params.empty() || msg.trailing.empty()) {
+		sendLine(fd, ":MiniIRCd 461 USER :Not enough parameters");
+		return false;
 	}
 		
 	User& u = users_.at(fd);
 	if (!server_password_.empty() && !u.pass_ok) {
-		sendLine(fd, "464 * :Password required");
-		return ;
+		sendLine(fd, ":MiniIRCd 464 * :Password required");
+		return false;
 	}
-	
+
 	u.user = msg.params[0];
-	if (!msg.trailing.empty())
-		u.real = msg.trailing;
-	if (!u.nick.empty() && !u.registered) {
+	u.real = msg.trailing;
+	if (!u.nick.empty() && !u.registered)
+	{
 		u.registered = true;
-		send_numeric(fd, u.nick, 001, ":Welcome to miniircd, made by Jeanne and Dean");
+		std::ostringstream os;
+		os << ":MiniIRCd 001 ";
+		os << u.real;
+		os << " :\033[94m";
+		os << "Welcome to MiniIRCd, ";
+		os << u.real << "!";
+		os << "\033[37m";
+		sendLine(fd, os.str());
+		// Whether we send only 001 message
+		// or all the "welcome sequence" 001-005
+		// won't change IRSSI behaviour : it's only informative
+		return true;
 	}
+	return false;
 }
 
 void MiniIRCd::handle_join(const IRCMessage& msg, const int& fd)
