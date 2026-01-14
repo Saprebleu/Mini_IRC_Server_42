@@ -3,17 +3,17 @@
 #                                                         :::      ::::::::    #
 #    Makefile                                           :+:      :+:    :+:    #
 #                                                     +:+ +:+         +:+      #
-#    By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+         #
+#    By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/04 09:45:40 by dgerhard          #+#    #+#              #
-#    Updated: 2026/01/09 13:08:37 by rbaticle         ###   ########.fr        #
+#    Updated: 2026/01/14 14:11:38 by jayzatov         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME = ircserv
 
 RM = rm -rf
-CC = c++
+CC = clang++
 CFLAGS = -std=c++98 -Wall -Wextra -Werror
 SRC = main.cpp \
 	  MiniIRCd.cpp \
@@ -29,7 +29,7 @@ all: $(NAME)
 
 $(NAME): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
-	@echo ":D"
+	@echo "\n\033[96mThe MiniIRC server is available for use :D\n"
 
 $(OBJS_DIR)%.o: %.cpp
 	@mkdir -p $(dir $@)
