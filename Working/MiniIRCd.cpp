@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/14 14:39:43 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/19 15:35:52 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,13 +27,11 @@
 #include <arpa/inet.h>
 #include <stdio.h>
 
-#include <iostream>
-#include <sstream>
-#include <algorithm>
+// #include <iostream>
+// #include <sstream>
+// #include <algorithm>
 
-#define MAXLINE 512
-#define LISTEN_BACKLOG 16
-#define MAX_EAGAIN_RETRIES 5
+
 
 volatile sig_atomic_t MiniIRCd::shutdown = 0;
 
@@ -106,11 +104,11 @@ void MiniIRCd::flush_outgoing(int idx) {
 			// unrecoverable error -> close client
 			std::cerr << "flush_outgoing: send error fd=" << fd << " errno=" << errno << "\n";
 			// best-effort cleanup: simulate quit (use existing handler)
-			handle_quit(fd, idx);
+			handle_quit("leaving", fd, idx);
 			return;
 		}
 		// n == 0 means peer closed -> cleanup
-		handle_quit(fd, idx);
+		handle_quit("leaving", fd, idx);
 		return;
 	}
 	// if we drained the buffer, stop listening for POLLOUT
@@ -143,7 +141,7 @@ void MiniIRCd::sendLine(int fd, const std::string& line)
 			} else {
 				std::cerr << "sendLine: unrecoverable send error fd=" << fd << " errno=" << errno << "\n";
 				int idx = find_pollfd_index(fd);
-				handle_quit(fd, idx);
+				handle_quit("leaving", fd, idx);
 				return;
 			}
 		} else if (errno == EAGAIN || errno == EWOULDBLOCK) {
@@ -152,13 +150,13 @@ void MiniIRCd::sendLine(int fd, const std::string& line)
 		} else {
 			std::cerr << "sendLine: unrecoverable send error fd=" << fd << " errno=" << errno << "\n";
 			int idx = find_pollfd_index(fd);
-			handle_quit(fd, idx);
+			handle_quit("leaving", fd, idx);
 			return;
 		}
 	} else {
 		// n == 0: peer closed
 		int idx = find_pollfd_index(fd);
-		handle_quit(fd, idx);
+		handle_quit("leaving", fd, idx);
 		return;
 	}
 
@@ -577,121 +575,99 @@ void MiniIRCd::handle_privmsg(const IRCMessage& msg, const int& fd)
 	}
 }
 
-// better to just use const int fd, instead of its reference -> valgrind problems
-void MiniIRCd::handle_quit(const int fd, int i)
+void MiniIRCd::handle_quit(const std::string reason, const int fd, int i)
 {
-	User u = users_.at(fd);
-	std::ostringstream q;
-	// q << ":" << nick_or_fd(u) << " QUIT :Client Quit";
-	q << ":" << u.get_host_mask() << " QUIT :Client Quit";
-	for (chnl_mem_it_ =chnl_members_.begin(); chnl_mem_it_!=chnl_members_.end(); ++chnl_mem_it_) {
-		std::cout << "Eject user from channel " << chnl_mem_it_->first << std::endl;
-		std::vector<int>& v = chnl_mem_it_->second;
-		for (size_t k = 0; k < v.size(); ++k)
-			if (v[k] != fd)
-				sendLine(v[k], q.str()); // alert all group members
-			else
-				v.erase(v.begin() + k); // erase quitted user's fd
+	User& u = users_.at(fd);
+	std::ostringstream quit_message;
+	quit_message << ":" << u.get_host_mask() << " QUIT :Client Quit: " << reason;
+
+	// Iterate through all the channels of the server, where the user is
+	chnl_mem_it_ = chnl_members_.begin();
+	while (chnl_mem_it_ != chnl_members_.end())
+	{
+		Channel& ch = channels_.at(chnl_mem_it_->first);
+		if (ch.is_chnl_usr(u.nick))
+		{
+			int pos = 0;
+			std::vector<int>& mem_list = chnl_mem_it_->second;
+			for (size_t k = 0; k < mem_list.size(); ++k)
+			{
+				// alert all the group members, but the quitting user
+				if (mem_list[k] != fd)
+					sendLine(mem_list[k], quit_message.str());
+
+				if (mem_list[k] == fd)
+					pos = k;
+			}
+			// erase quitted user from the channel
+			mem_list.erase(mem_list.begin() + pos);
+			ch.channel_part(u.nick);
+		}	
+		++chnl_mem_it_;
 	}
-	sendLine(fd, "ERROR :Closing Link");
-	close(fd);
+	// Sent to the user who quitted :
+	sendLine(fd, "ERROR :Closing Link: " + reason);
+	
+	// Clean server's database :
 	nicks_it_ = nick_map_.find(u.nick);
-	if (nicks_it_ != nick_map_.end()) {
-		std::cout << u.nick << " erased from nick_map\n";
+	if (nicks_it_ != nick_map_.end())
 		nick_map_.erase(u.nick);
-	}
-
-
-	// std::map<int, User>::iterator u_it;
-	// u_it = users_.find(fd);
-	// if (u_it != users_.end())
 	users_.erase(fd);
-	// u_it = opers_.find(fd);
-	// if (u_it != opers_.end())
-	opers_.erase(fd);
 	pfds_.erase(pfds_.begin() + i);
-	std::cout << "fd " << fd << " quit\n";
-
-
-	// std::cout << "AFTER QUIT : \n";
-	// std::map<int, User>::iterator u_it = this->users_.begin();
-	// std::cout << "list of users_ (" << this->users_.size() << ") :\n";
-	// while (u_it != this->users_.end())
-	// {
-	// 	std::cout << u_it->second.nick << std::endl;
-	// 	u_it++;
-	// }
-	// u_it = this->opers_.begin();
-	// std::cout << "list of opers_ (" << this->opers_.size() << ") :\n";
-	// while (u_it != this->opers_.end())
-	// {
-	// 	std::cout << u_it->second.nick << std::endl;
-	// 	u_it++;
-	// }
-	// std::cout << "pfds size : " << pfds_.size() << "\n";
+	close(fd);
 }
 
-void MiniIRCd::handle_kill(const int killer_fd, const IRCMessage& msg)
+bool MiniIRCd::handle_kill(const int killer_fd, const IRCMessage& msg)
 {
-	// Not oper
-	
-	this->usr_it_ = opers_.find(killer_fd);
-	if (this->usr_it_ == opers_.end()) {
-		std::cout << "kill error 1\n";
+	std::string aimed_nick = msg.params[0];
+	User& killer_usr = users_.at(killer_fd);
+	std::stringstream os;
 
-		std::stringstream	os;
-		os << "481 " + nick_or_fd(killer_fd) + " :Permission Denied- You're not an IRC operator";
+	// Not oper
+	if (!killer_usr.is_oper)
+	{
+		os << ":MiniIRCd 481 " + killer_usr.nick + " :Permission denied. You're not an IRC operator!";
 		sendLine(killer_fd, os.str());
-		return ;
+		return false;
 	}
 	// Parameters
-	if (msg.params.size() < 1 || msg.trailing.empty()) {
-		std::cout << "kill error 2: msg.params[0]: " << msg.params[0] << "\n";
-		std::cout << "msg.params.size() : " << msg.params.size()  << "\n";
+	if (msg.params.size() < 1 || msg.trailing.empty())
+	{
+		os << ":MiniIRCd 461 " <<  killer_usr.nick << " KILL :Not enough parameters";
+		sendLine(killer_fd, os.str());
+		return false;
+	}
 
-		std::stringstream	os;
-		os << "461 " <<  this->usr_it_->second.nick << " KILL :Not enough parameters";
-		sendLine(killer_fd, os.str());
-		return ;
-	}
 	// If it wants to kill a non existing user
-	// std::map<std::string, int>::iterator nick_it;
-	this->nicks_it_ = this->nick_map_.find(msg.params[0]);
-	if (this->nicks_it_ == nick_map_.end()) {
-		std::cout << "kill error 3\n";
-	
-		// ERR_NOSUCHNICK (401)
-		std::ostringstream	os;
-		os << "401 " << this->usr_it_->second.nick << msg.params[0] << " :No such nickname";
+	nicks_it_ = nick_map_.find(aimed_nick);
+	if (nicks_it_ == nick_map_.end())
+	{
+		os << ":MiniIRCd 401 " << killer_usr.nick  << " :" << aimed_nick;
 		sendLine(killer_fd, os.str());
-		return ;
+		return false;
 	}
+	
+	int aimed_fd = nicks_it_->second;
+	User& aimed_usr = users_.at(aimed_fd);
 	
 	// or kill himself or another operator
-	this->usr_it_ = opers_.find(this->nicks_it_->second);
-	if (this->usr_it_ != opers_.end() || this->nicks_it_->second == killer_fd) {
-		std::cout << "kill error 4\n";
-
-		sendLine(killer_fd, "483 KILL :You cant kill yourself or another operator!");
-		return ;
+	if (killer_usr.nick == aimed_nick || aimed_usr.is_oper)
+	{
+		sendLine(killer_fd, ":MiniIRCd 483 KILL :You can't kill yourself or another operator!");
+		return false;
 	}
 
-	// All OK, can kill
-	std::stringstream	os;
-	os << "ERROR :You are kicked out of the server : " << msg.trailing;
-	sendLine(this->nicks_it_->second, os.str());
-	int victim_fd = -1;
-	for (size_t k = 0; k < pfds_.size(); ++k) {
-		if (pfds_[k].fd == this->nicks_it_->second) {
-			victim_fd = (int)k;
-			break;
+	// Permission to kill granted!
+	std::string reason = "Killed by " + killer_usr.nick + " : " + msg.trailing;
+	for (size_t it = 1; it < pfds_.size(); ++it)
+	{
+		if (pfds_[it].fd == aimed_fd)
+		{
+			handle_quit(reason, aimed_fd, (int)it);
+			return (true);
 		}
 	}
-	if (victim_fd != -1) {
-		// std::cout << "AFTER KILL:\n";
-		handle_quit(this->nicks_it_->second, victim_fd);
-	} else
-		std::cout << "handle_kill victim_fd not found\n";
+	return (false);
 }
 
 void MiniIRCd::handle_cap(const IRCMessage& msg, const int& fd)
@@ -783,40 +759,38 @@ bool MiniIRCd::handle_pass(const IRCMessage& msg, const int& fd, int i)
 		return true;
 	} else {
 		sendLine(fd, "464 * :Password incorrect");
-		handle_quit(fd, i);
+		handle_quit("leaving", fd, i);
 		return false;
 	}
 }
 
-void MiniIRCd::handle_oper(User& actual_user, const IRCMessage& msg)
+void MiniIRCd::handle_oper(const IRCMessage& msg, const int fd)
 {
 	// Useless because IRSSI sets the nickname automatically:
-	// if (!actual_user.nick.empty() && !actual_user.registered)
-	// {
-	// 	// ERR_NOTREGISTERED (451)
-	// 	sendLine(actual_user.usr_fd, "451 * :You have not registered");
-	// 	return ;
-	// }
-	std::stringstream	os;
+	// ERR_NOTREGISTERED (451)
 
-	if (msg.params.size() < 2) {
-		// ERR_NEEDMOREPARAMS (461)
-		os << "461 " << actual_user.nick << " OPER :Not enough parameters";
-		sendLine(actual_user.usr_fd, os.str());
+	User& u = users_.at(fd);
+	std::stringstream	os;
+	if (msg.params.size() < 2)
+	{
+		os << "461 " << u.nick << " OPER :Not enough parameters";
+		sendLine(u.usr_fd, os.str());
 		return ;
 	}
 
-	if (msg.params[1] == this->oper_password_) {
-		this->opers_[actual_user.usr_fd] = actual_user;
-		// RPL_YOUREOPER (381)
-		os << "381 " << actual_user.nick << " :You are now an IRC operator";
-		sendLine(actual_user.usr_fd, os.str());
-	} else {
-		// ERR_PASSWDMISMATCH (464)
-		os << "464 " << actual_user.nick << " :Password incorrect";
-		sendLine(actual_user.usr_fd, os.str());
+	if (msg.params[1] == OPER_PASSWORD)
+	{
+		u.is_oper = true;
+		os << "381 " << u.nick << " :You are now an IRC operator";
+		sendLine(u.usr_fd, os.str());
 	}
-
+	else
+	{
+		os << "464 " << u.nick << " :Password incorrect";
+		sendLine(u.usr_fd, os.str());
+	}
+	
+	return ;
 }
 
 
@@ -862,6 +836,8 @@ void MiniIRCd::handle_mode(User& actual_user, IRCMessage msg)
 		std::string error_msg = "403 " + actual_user.nick + " " + *(msg.params.begin()) + " :No such channel";
 		sendLine(actual_user.usr_fd, error_msg);
 	}
+
+	return ;
 }
 
 void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
@@ -991,8 +967,9 @@ void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
 			sendLine(*membs_it, os_t.str());
 			membs_it++;
 		}
-
 	}
+
+	return ;
 }
 
 
@@ -1215,30 +1192,11 @@ void	MiniIRCd::handle_command(const std::string cmd, const IRCMessage msg,
 		if (!handle_pass(msg, client_fd, i))
 			throw std::runtime_error(NULL);
 	} else if (cmd == "NICK") {
-		// Test in case of wrong PSWD -> the user has quit
-		// but IRSSI tries to register with /nick and /user
-		// Also, the client retries several /nick commands
-		// even after registration, so :
-
-		// this->usr_it_ = this->users_.find(client_fd);
-		// if (this->usr_it_ != this->users_.end()
-		// 	&& !this->usr_it_->second.registered)
 		handle_nick(msg, client_fd);
-		// else
-		//  	break ;
 	} else if (cmd == "USER") {
-		// Test in case of wrong PSWD -> the user has quit
-		// but IRSSI tries to register with /nick and /user anyway,
-		// so those verifications help 
-
-		// this->usr_it_ = this->users_.find(client_fd);
-		// if (this->usr_it_ == this->users_.end()
-		// 	&& !this->usr_it_->second.registered)
 		handle_user(msg, client_fd);
-		// else
-		//  	break;
 	} else if (cmd == "OPER") {
-		handle_oper(actual_user, msg);
+		handle_oper(msg, client_fd);
 	} else if (cmd == "JOIN") {
 		// /!\ Join should handle several channels with eventual pswds
 		// example : JOIN #channel,#channel2 pswd,pswd2(or nothing as pswd)
@@ -1306,13 +1264,18 @@ void	MiniIRCd::handle_command(const std::string cmd, const IRCMessage msg,
 	} else if (cmd == "KICK") {
 		handle_kick(msg, client_fd);
 	} else if (cmd == "QUIT") {
-		handle_quit(client_fd, i);
+		handle_quit(msg.trailing, client_fd, i);
 		throw std::runtime_error("quit break");
 	} else if (cmd == "KILL") {
-		handle_kill(client_fd, msg);
-		std::ostringstream	os;
-		os << "kill break, killer fd : " << client_fd;
-		throw std::runtime_error(os.str());
+		/*int this_client_index = -1;
+		this_client_index = */
+		// Change index i of pfds_[i] in run().
+		// if (this_client_index != -1)
+		// {
+		// 	i = this_client_index;
+		if (handle_kill(client_fd, msg))
+			throw std::runtime_error("kill break");
+		// }
 	} else {
 		sendLine(client_fd, std::string(":miniircd NOTICE * :Unknown command ") + cmd);
 	}
@@ -1368,91 +1331,109 @@ int MiniIRCd::run() {
 			}
 		}
 		//iterate through each client and check what their status is :
-		for (int i = (int)pfds_.size() - 1; i >= 1; --i) {
-			int client_fd = pfds_[i].fd;
-			short re = pfds_[i].revents;
-			if (re == 0)
-				continue;
-			if (re & (POLLERR | POLLHUP | POLLNVAL))
-				re = POLLIN;
-			if (re & POLLIN) {
-				char buf[1024];
-				ssize_t n = recv(client_fd, buf, sizeof(buf), 0);
-				if (n <= 0) {
-					User usr = users_.at(client_fd);
-					std::string quitmsg = (usr.registered ? usr.nick : std::string("guest")) + " has quit";
-					
-					// erase the fd of the user who quitted the server
-					// from each channel :
-					for (this->chnl_mem_it_ = chnl_members_.begin(); this->chnl_mem_it_ != chnl_members_.end(); ++this->chnl_mem_it_) {
-						std::vector<int> channel_fds = this->chnl_mem_it_->second;
-						for (size_t k = 0; k < channel_fds.size(); ++k) {
-							if (channel_fds[k] == client_fd)
-								continue;
-							// tell other users of this channel, that smbdy has quit :
-							std::ostringstream os;
-							os << ":" << usr.get_host_mask() << " QUIT :" << quitmsg;
-							sendLine(channel_fds[k], os.str());
-						}
-
-						std::vector<int> channel_new_fds;
-						for (size_t k = 0;k < channel_fds.size(); ++k) {
-							if (channel_fds[k] != client_fd)
-								channel_new_fds.push_back(channel_fds[k]);
-						}
-						channel_fds.swap(channel_new_fds);
-					}
-					// And erase quitted user from server's list
-					if (!usr.nick.empty()) {
-						std::cout << usr.nick << " erased from nick_map\n";
-						nick_map_.erase(usr.nick);
-					}
-					close(client_fd);
-					this->usr_it_ = opers_.find(client_fd);
-					if (this->usr_it_ != opers_.end())
-						opers_.erase(client_fd);
-					users_.erase(client_fd);
-					pfds_.erase(pfds_.begin() + i);
-					std::cout << "fd " << client_fd << " disconnected\n";
+		for (int i = (int)pfds_.size() - 1; i >= 1; --i)
+		{
+			// SOLUTION TEMPORAIRE ?
+			// mettre try/catch ici supprime le problème
+			// de recv() = -1, sur un autre client, que celui
+			// qui a été killed, apres un handle_kill()
+			
+			try
+			{
+				int client_fd = pfds_[i].fd;
+				short re = pfds_[i].revents;
+				if (re == 0)
 					continue;
-				} else {
-					// We are sure that users_.at(client_fd) will return
-					// a reference to a User instance :
-					// (otherwise .at() throws an exception)
-					User actual_user = users_.at(client_fd);
-					actual_user.inbuf.append(buf, buf + n);
-					size_t pos;
-					while ((pos = actual_user.inbuf.find("\r\n")) != std::string::npos ||
-						(pos = actual_user.inbuf.find("\n")) != std::string::npos) {
-						std::string line = actual_user.inbuf.substr(0, pos);
-						size_t erase_len = 1; 
-						if (actual_user.inbuf.size() > pos && actual_user.inbuf[pos] == '\r') {
-							if (actual_user.inbuf.size() > pos+1 && actual_user.inbuf[pos+1] == '\n') erase_len = 2;
-						} else {
-							erase_len = 1;
+				if (re & (POLLERR | POLLHUP | POLLNVAL))
+					re = POLLIN;
+				if (re & POLLIN) {
+					char buf[1024];
+					ssize_t n = recv(client_fd, buf, sizeof(buf), 0);
+					if (n <= 0) {
+						User usr = users_.at(client_fd);
+
+						// Apres kill, ça itere sur les clients qui n'ont rien envoyé:
+						// n == -1
+						
+						std::string quitmsg = (usr.registered ? usr.nick : std::string("guest")) + " has quit";
+						
+						// erase the fd of the user who quitted the server
+						// from each channel :
+						for (this->chnl_mem_it_ = chnl_members_.begin(); this->chnl_mem_it_ != chnl_members_.end(); ++this->chnl_mem_it_) {
+							std::vector<int> channel_fds = this->chnl_mem_it_->second;
+							for (size_t k = 0; k < channel_fds.size(); ++k) {
+								if (channel_fds[k] == client_fd)
+									continue;
+								// tell other users of this channel, that smbdy has quit :
+								std::ostringstream os;
+								os << ":" << usr.get_host_mask() << " QUIT :" << quitmsg;
+								sendLine(channel_fds[k], os.str());
+							}
+
+							std::vector<int> channel_new_fds;
+							for (size_t k = 0;k < channel_fds.size(); ++k) {
+								if (channel_fds[k] != client_fd)
+									channel_new_fds.push_back(channel_fds[k]);
+							}
+							channel_fds.swap(channel_new_fds);
 						}
-						actual_user.inbuf.erase(0, pos + erase_len);
+						// And erase quitted user from server's list
+						if (!usr.nick.empty()) {
+							std::cout << usr.nick << " erased from nick_map\n";
+							nick_map_.erase(usr.nick);
+						}
+						users_.erase(client_fd);
+						pfds_.erase(pfds_.begin() + i);
+						close(client_fd);
 
-						if (line.size() > MAXLINE) line = line.substr(0, MAXLINE);
-						debug_print_raw("RECV raw", line);
+						std::cout << "fd " << client_fd << " disconnected\n";
+						continue;
+					} else {
+						// We are sure that users_.at(client_fd) will return
+						// a reference to a User instance :
+						// (otherwise .at() throws an exception)
+						User actual_user = users_.at(client_fd);
+						actual_user.inbuf.append(buf, buf + n);
+						size_t pos;
+						while ((pos = actual_user.inbuf.find("\r\n")) != std::string::npos ||
+							(pos = actual_user.inbuf.find("\n")) != std::string::npos) {
+							std::string line = actual_user.inbuf.substr(0, pos);
+							size_t erase_len = 1; 
+							if (actual_user.inbuf.size() > pos && actual_user.inbuf[pos] == '\r') {
+								if (actual_user.inbuf.size() > pos+1 && actual_user.inbuf[pos+1] == '\n') erase_len = 2;
+							} else {
+								erase_len = 1;
+							}
+							actual_user.inbuf.erase(0, pos + erase_len);
 
-						IRCMessage msg = parseLine(line);
-						std::string cmd = msg.command;
-						for (size_t u=0; u<cmd.size(); ++u) cmd[u] = toupper(cmd[u]);
+							if (line.size() > MAXLINE) line = line.substr(0, MAXLINE);
+							debug_print_raw("RECV raw", line);
 
-						try {
-							handle_command(cmd, msg, client_fd, actual_user, i);
-						} catch (std::exception &e) {
-							if (e.what())
-								std::cout << e.what() << "\n";
-							break;
+							IRCMessage msg = parseLine(line);
+							std::string cmd = msg.command;
+							for (size_t u=0; u<cmd.size(); ++u) cmd[u] = toupper(cmd[u]);
+
+							// try {
+								handle_command(cmd, msg, client_fd, actual_user, i);
+							// } catch (std::exception &e) {
+							// 	if (e.what())
+							// 		std::cout << e.what() << "\n";
+							// 	break;
+							// }
 						}
 					}
-				}
-			} // end POLLIN
-			if (re & POLLOUT)
-				flush_outgoing(i);
+				} // end POLLIN
+				if (re & POLLOUT)
+					flush_outgoing(i);
+			}
+			catch (std::exception &e)
+			{
+				if (e.what())
+					std::cout << e.what() << "\n";
+				break;
+			}
 		} // end clients loop
+		
 	} // main loop
 	close(listenfd_);
 	return 0;

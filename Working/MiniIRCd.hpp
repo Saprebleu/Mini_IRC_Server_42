@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/14 13:42:35 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/19 15:24:42 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,6 +19,10 @@
 #include <csignal>
 
 #define MAX_NICKLEN 10
+#define OPER_PASSWORD "operpass"
+#define MAXLINE 512
+#define LISTEN_BACKLOG 16
+#define MAX_EAGAIN_RETRIES 5
 
 struct IRCMessage;
 class Channel;
@@ -50,15 +54,12 @@ private:
 	std::string port_;
 	std::string server_password_;
 	int listenfd_;
-	// std::map<int, Client> clients_;
 
 	std::map<std::string, int> nick_map_;
 	std::map<std::string, int>::iterator nicks_it_;
 	std::vector<struct pollfd> pfds_;
-	std::vector<struct pollfd>::iterator pfds_it_;
 
 	std::map<int, User> users_;
-	std::map<int, User> opers_;
 	std::map<int, User>::iterator usr_it_;
 
 	// channel's name + list of its members' fds
@@ -82,12 +83,12 @@ private:
 	void handle_join(const IRCMessage& msg, const int& fd);
 	void handle_part(const IRCMessage& msg, const int& fd);
 	void handle_privmsg(const IRCMessage& msg, const int& fd);
-	void handle_quit(const int fd, int i);
+	void handle_quit(const std::string reason, const int fd, int i);
 	void handle_cap(const IRCMessage& msg, const int& fd);
 	void handle_who(const IRCMessage& msg, const int& fd);
 	void handle_mode(User& actual_user, IRCMessage msg);
-	void handle_oper(User& actual_user, const IRCMessage& msg);
-	void handle_kill(const int killer_fd, const IRCMessage& msg);
+	void handle_oper(const IRCMessage& msg, const int fd);
+	bool handle_kill(const int killer_fd, const IRCMessage& msg);
 	void handle_invite(const IRCMessage& msg, const int inviter_fd);
 	void handle_kick(const IRCMessage& msg, const int kicker_fd);
 	void handle_topic(const IRCMessage& msg, const int client_fd);
