@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/19 15:24:42 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/20 20:03:26 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,6 +23,7 @@
 #define MAXLINE 512
 #define LISTEN_BACKLOG 16
 #define MAX_EAGAIN_RETRIES 5
+#define CHANNELLEN 20
 
 struct IRCMessage;
 class Channel;
@@ -72,7 +73,7 @@ private:
 	int find_pollfd_index(int fd);
 	void flush_outgoing(int idx);
 	void sendLine(int fd, const std::string& line);
-	void send_numeric(int fd, const std::string& target, int code, const std::string& msg);
+	// void send_numeric(int fd, const std::string& target, int code, const std::string& msg);
 
 	int make_listen();
 	void handle_ping(const IRCMessage& msg, const int& fd);
@@ -81,6 +82,12 @@ private:
 	bool nickname_verified(std::string& newnick, int fd);
 	bool handle_user(const IRCMessage& msg, const int& fd);
 	void handle_join(const IRCMessage& msg, const int& fd);
+	void single_join(std::string chan, std::string key, const int fd);
+	bool join_channel(Channel& existing_channel, const std::string user_nick, const std::string key, std::string& detected_error);
+	void join_channel_info(bool new_chanop, Channel joined_channel, int fd, const std::string nick);
+	bool join_has_error(std::string& channel_name, const int fd);
+	bool channelname_verified(std::string& channel_name);
+	bool join_new_channel(const std::string channel_name, const std::string user_name, const int fd);
 	void handle_part(const IRCMessage& msg, const int& fd);
 	void handle_privmsg(const IRCMessage& msg, const int& fd);
 	void handle_quit(const std::string reason, const int fd, int i);

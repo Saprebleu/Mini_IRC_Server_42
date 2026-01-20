@@ -6,10 +6,20 @@
 Channel::Channel(const std::string name, const std::string usr):
     i_mode_(false), k_mode_(false), l_mode_(false)/*, o_mode_(false)*/, t_mode_(false),
     length_(0), max_length_(0), topic_(""), key_(""), channel_name_(name)
-{  add_user(usr);  }
+{  
+    add_user(usr);  
+    std::ostringstream os;
+    os << std::time(NULL);
+    creation_time_ = os.str();
+}
 
 // Default :
-Channel::Channel(){}
+Channel::Channel()
+{
+    // std::ostringstream os;
+    // os << std::time(NULL);;
+    // creation_time_ = os.str();
+}
 Channel::~Channel(){}
 
 // GETTERS
@@ -18,6 +28,28 @@ std::string Channel::get_chnl_name() const
 
 std::string Channel::get_chnl_topic() const
 { return this->topic_; }
+
+std::string Channel::get_members_names() const
+{
+    std::set<std::string>::iterator it;
+    it = this->user_list_.begin();
+
+    std::ostringstream names;
+    std::string prefix;
+    while(it != user_list_.end())
+    {
+        is_chnl_op(*it)? prefix = "@" : prefix = " ";
+        names << prefix << *it;
+        names << " ";
+        ++it;
+    }
+    return (names.str());
+}
+
+std::string Channel::creation_time() const
+{
+    return creation_time_;
+}
 
 // VERIFICATIONS 
 
@@ -55,15 +87,11 @@ bool Channel::channel_join(std::string usr, std::string key, std::string& return
 
     // Already exists : nothing happens
     if (user_list_.find(usr) != user_list_.end())
-    {
-        
         return true;
-    }
 
     if (k_mode_ == true && (key.empty() || key != key_))
     {
-        // ERR_BADCHANNELKEY (475)
-        returned_error = ":miniircd 475 Cannot join to channel " + channel_name_ + " (+k)";
+        returned_error = ":MiniIRCd 475 " + usr + " " + channel_name_ + " :Cannot join channel (+k)";
         return false;
     }
     if (i_mode_ == true)
@@ -72,7 +100,7 @@ bool Channel::channel_join(std::string usr, std::string key, std::string& return
         if ((invited_users_.find(usr)) == invited_users_.end())
         {
             // ERR_INVITEONLYCHAN (473)
-            returned_error = ":miniircd 473 " + usr + " " + channel_name_ + " :Cannot join channel (+i)\n";
+            returned_error = ":MiniIRCd 473 " + usr + " " + channel_name_ + " :Cannot join channel (+i)\n";
             return false;
         }
         invited_users_.erase(usr);
@@ -94,17 +122,16 @@ bool Channel::channel_mode(std::vector<std::string> mode_params, std::string use
         if (i_mode_) all_modes |= 1;
         if (k_mode_) all_modes |= 2;
         if (l_mode_) all_modes |= 4;
-        // if (o_mode_) all_modes |= 8;
         if (t_mode_) all_modes |= 16;
         
-        print_channel_modes(false, all_modes, user_name, returned_info, "+", "");
+        show_channel_modes(false, all_modes, user_name, returned_info, "+", "");
         return (false);
     }
     else if (mode_params.size() == 1
         && (*mode_params[0].begin() != '-' && *mode_params[0].begin() != '+') )
     {
         // Every channel's user can ask for banlist "#channel b"
-        // Out of the scope for this project
+        // Out of the scope for this project, but IRSSI might send it
         return (false);
     }
 
@@ -174,7 +201,7 @@ bool Channel::add_mode(std::string modes, std::vector<std::string> mode_params, 
                 //"key" syntax is quite permissive
                 std::stringstream ss;
                 ss << mode_params[param_counter];
-                key_ = ss.str(); 
+                key_ = ss.str();
                 param_counter++;
                 // std::cout << this->channel_name << " : mode +k "
                 //             << this->key << std::endl;
@@ -242,7 +269,7 @@ bool Channel::add_mode(std::string modes, std::vector<std::string> mode_params, 
     else
     {
         std::cout << "Mode(s) added in " << this->get_chnl_name() << "\n";
-        print_channel_modes(true, all_modifs, user_name, returned_info, "+", other_gr_mate);
+        show_channel_modes(USER_IS_CHANOP, all_modifs, user_name, returned_info, "+", other_gr_mate);
         return (true);
     }
 }
@@ -325,25 +352,25 @@ bool Channel::cancel_mode(std::string modes, std::vector<std::string> mode_param
     if (all_modifs == 0)
     {
         returned_info = "";
-        std::cout << "No mode canceled in " << this->get_chnl_name() << "\n";
+        // std::cout << "No mode canceled in " << this->get_chnl_name() << "\n";
         return (false);
     }
     else
     {
-        std::cout << "Mode(s) canceled in " << this->get_chnl_name() << "\n";
-        print_channel_modes(true, all_modifs, user_name, returned_info, "-", other_gr_mate);
+        // std::cout << "Mode(s) canceled in " << this->get_chnl_name() << "\n";
+        show_channel_modes(USER_IS_CHANOP, all_modifs, user_name, returned_info, "-", other_gr_mate);
         return (true);
     }
 }
 
-void Channel::print_channel_modes(bool chanops_only, uint8_t all_modifs, std::string user_name,
+void Channel::show_channel_modes(bool user_is_cahnop, uint8_t all_modifs, std::string user_name,
     std::string& returned_info, std::string sign, std::string new_chanop)
 {
     //124 64 32 16 8 4 2 1
     std::stringstream ss;
 
     // TWO cases:
-    if (!chanops_only) 
+    if (!user_is_cahnop) 
         ss <<  "324 " + user_name + " " + channel_name_ + " " + sign;
     else
         ss << ":" + user_name + "!~usr@host MODE " + channel_name_ + " " + sign;
@@ -398,4 +425,37 @@ void Channel::channel_part(const std::string user_nick)
 void Channel::channel_invite(const std::string user_nick)
 {
     invited_users_.insert(user_nick);
+}
+
+// TOPIC
+
+bool Channel::channel_topic(const std::string user_nick, std::string new_topic, std::ostringstream& os)
+{
+    std::set<std::string>::iterator s_it;
+    s_it = chanop_list_.find(user_nick);
+    if (t_mode_ == true && s_it == chanop_list_.end())
+    {
+        os << ":MiniIRCd 482 ";
+        os << get_chnl_name();
+        os << " :You're not channel operator";
+        return false;
+    }
+    // can set new topic
+    // std::ostringstream new_t_whotime;
+
+
+    this->topic_ = new_topic;
+    // std::ostringstream tm_str;
+    // tm_str << std::time(NULL);
+    // this->topic_udpate_time_ = tm_str.str();
+    // this->topic_setter_ = hostmask;
+
+    // os << ":MiniIRCd 332 ";
+    // os << user_nick << " ";
+    // os << get_chnl_name();
+    // os << " :" << get_chnl_topic();
+
+    // for RPL_TOPICWHOTIME (333) ?
+    // <channel> <nick> <setat>
+    return true ;
 }

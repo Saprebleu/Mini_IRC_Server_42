@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/20 11:23:48 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/20 20:05:43 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -189,15 +189,15 @@ static void debug_print_raw(const std::string &label, const std::string &s) {
 // 	std::ostringstream os; os << "fd " << u.usr_fd; return os.str();
 // }
 
-void MiniIRCd::send_numeric(int fd, const std::string& target, int code, const std::string& msg) {
-	std::ostringstream os;
-	std::string tgt = target.empty() ? "*" : target;
-	std::string text = msg;
-	if (!text.empty() && text[0] == ':') text = text.substr(1);
-	os << ":" << "miniircd" << " " << std::setw(3) << std::setfill('0') << (code)
-		<< " " << tgt << " :" << text;
-	sendLine(fd, os.str());
-}
+// void MiniIRCd::send_numeric(int fd, const std::string& target, int code, const std::string& msg) {
+// 	std::ostringstream os;
+// 	std::string tgt = target.empty() ? "*" : target;
+// 	std::string text = msg;
+// 	if (!text.empty() && text[0] == ':') text = text.substr(1);
+// 	os << ":" << "miniircd" << " " << std::setw(3) << std::setfill('0') << (code)
+// 		<< " " << tgt << " :" << text;
+// 	sendLine(fd, os.str());
+// }
 
 void MiniIRCd::handle_ping(const IRCMessage& msg, const int& fd)
 {
@@ -361,95 +361,186 @@ bool MiniIRCd::handle_user(const IRCMessage& msg, const int& fd)
 	return false;
 }
 
-void MiniIRCd::handle_join(const IRCMessage& msg, const int& fd)
+// JOIN
+
+bool MiniIRCd::channelname_verified(std::string& channel_name)
 {
-	if (msg.params.empty())
+	if (channel_name.size() > CHANNELLEN)
+		channel_name.resize(CHANNELLEN);
+	
+	for (size_t i = 0; i < channel_name.size(); ++i)
 	{
-		sendLine(fd, ":miniircd 461 JOIN :Not enough parameters");
-		return;
+		if (channel_name[i] < 33 || channel_name[i] > 126
+			|| channel_name[i] == ',')
+		{
+			if (i == 0)
+				return (false);
+			channel_name.substr(0, i);
+		}
 	}
+	return (true);
+}
 
-	User usr = users_.at(fd);
-	bool new_chanop = false;
-	//max channel name length (including #) is 200 characters
-	if (msg.params.empty()) {
-		// ERR_NEEDMOREPARAMS (461)
-		std::ostringstream	os;
-		os << ":miniircd 461 " << usr.nick << " JOIN :Not enough parameters";
+bool MiniIRCd::join_has_error(std::string& channel_name, const int fd)
+{
+	std::ostringstream	os;
+	if (channel_name.empty())
+	{
+		os << ":MiniIRCd 461 " << fd
+		   << " JOIN :Not enough parameters";
 		sendLine(fd, os.str());
-		return ;
+		return (true);
 	}
-	std::string chan = msg.params[0];
+	
+	//max channel name length (including #) is 20 characters
+	if (!channelname_verified(channel_name))
+	{
+		os << ":MiniIRCd 476 " << fd
+		   << " " << channel_name
+		   << " JOIN :Bad Channel Name";
+		sendLine(fd, os.str());
+		return (true);
+	}
+	return (false);	
+}
 
+bool MiniIRCd::join_new_channel(const std::string channel_name, const std::string user_name, const int fd)
+{
+	channels_[channel_name] = Channel(channel_name, user_name);
+	chnl_members_[channel_name].push_back(fd);
+	return (true);
+}
+
+bool MiniIRCd::join_channel(Channel& existing_channel, const std::string user_nick, const std::string key, std::string& detected_error)
+{
+	bool join_success;
+	join_success = existing_channel.channel_join(user_nick, key, detected_error);
+	if (!join_success)
+		return (false);
+	return (true);
+}
+
+void MiniIRCd::join_channel_info(bool new_chanop, Channel joined_channel, int fd, const std::string nick)
+{
+	std::string chan = joined_channel.get_chnl_name();
+
+	if (new_chanop)
+	{
+		std::ostringstream msg_for_chanop;
+		msg_for_chanop << ":MiniIRCd MODE " << chan << " +o " << fd;
+		sendLine(fd, msg_for_chanop.str());
+	}
+
+	if (!joined_channel.get_chnl_topic().empty())
+	{
+		std::ostringstream topic;
+		topic.str("");
+		topic.clear();
+		topic << ":MiniIRCd 332 " << nick << " " << chan << " :" << joined_channel.get_chnl_topic();
+		sendLine(fd, topic.str());
+	}
+
+	std::ostringstream names;
+	names << ":MiniIRCd 353 " << nick
+	      << " = " << chan << " :" << joined_channel.get_members_names();
+	sendLine(fd, names.str());
+	
+	std::ostringstream endnames;
+	endnames << ":MiniIRCd 366 " << nick << " " << chan << " :End of /NAMES list.";
+	sendLine(fd, endnames.str());
+
+	std::ostringstream crea_time;
+	crea_time << ":MiniIRCd 329 " << nick << " " << chan << " " << joined_channel.creation_time();
+	sendLine(fd, crea_time.str());
+
+	return ;
+}
+
+void MiniIRCd::single_join(std::string chan, std::string key, const int fd)
+{
+	if (join_has_error(chan, fd))
+		return ;
 
 	if (chan[0] != '#')
 		chan = std::string("#") + chan;
 	
-	this->chnls_it_ = channels_.find(chan);
-	bool join_success = true;
+	User usr = users_.at(fd);
+	bool new_chanop = false;
 	std::string detected_error = "";
+	this->chnls_it_ = channels_.find(chan);
 	
-	// This channel doesn't exist yet
-	if (this->chnls_it_ == channels_.end()) {
-		std::cout << usr.nick << " joined " << chan << "\n";
-		// Update 2 of the server's lists
-		channels_[chan] = Channel(chan, usr.nick);
-		chnl_members_[chan].push_back(fd);
-		new_chanop = true;
-		// No errors expected
-	} else {
-		Channel& existing_channel = this->chnls_it_->second;
-		join_success = existing_channel.channel_join(usr.nick, "", detected_error);
-		if (!join_success) {
+	if (this->chnls_it_ == channels_.end())
+		new_chanop = join_new_channel(chan, usr.nick, fd);
+	else
+	{
+		if (!join_channel(this->chnls_it_->second, usr.nick, key, detected_error))
+		{
 			sendLine(fd, detected_error);
-			return;
+			std::cout << "(JOIN) ERROR " << detected_error << "\n";
+			return ;
 		}
 		chnl_members_[chan].push_back(fd);
-		std::cout << usr.nick << " joined " << chan << "\n";
-
 	}
 
 	// Warn all channel members :
 	std::ostringstream joinmsg;
-	// joinmsg << ":" << usr.nick << " JOIN :" << chan;
-	joinmsg << ":" << usr.get_host_mask() << " JOIN :" << chan;
+	joinmsg << ":" << usr.get_host_mask()
+	        << " JOIN :" << chan;
 	for (size_t k = 0; k < chnl_members_[chan].size(); ++k)
 		sendLine(chnl_members_[chan][k], joinmsg.str());
 	
-	// If it is a chanop
-	if (new_chanop) {
-		std::ostringstream os;
-		os << ":miniircd MODE " << chan << " +o " << usr.nick;
-		sendLine(fd, os.str());
-	}
+	join_channel_info(new_chanop, channels_[chan], fd, usr.nick);
 
-	// Send topic to the new channel member - RPL_TOPIC (332)
-	Channel& chnl = channels_.at(chan);
-	if (!chnl.get_chnl_topic().empty()) {
-		std::ostringstream os;
-		os << ":miniircd 332 " << usr.nick << " " << chan << " :" << chnl.get_chnl_topic();
-		sendLine(fd, os.str());
-	}
-
-	// Send list of chanel members to the new member
-	std::ostringstream names;
-	names << ":miniircd 353 " << (usr.nick.empty() ? "*" : usr.nick) << " = " << chan << " :";
-	for (size_t k = 0; k < chnl_members_[chan].size(); ++k) {
-		std::string prefix = "";
-		User& a_user = users_.at(chnl_members_[chan][k]);
-		bool is_chanop = chnl.is_chnl_op(a_user.nick);
-		if (is_chanop)
-			prefix = "@";
-		names << prefix + a_user.nick
-				<< (k + 1 < chnl_members_[chan].size() ? " " : "");
-	}
-	sendLine(fd, names.str());
-	
-	std::ostringstream endnames;
-	endnames << ":miniircd 366 " << (usr.nick.empty() ? "*" : usr.nick) << " " << chan << " :End of /NAMES list.";
-	sendLine(fd, endnames.str());
-
+	return ;	
 }
+
+void MiniIRCd::handle_join(const IRCMessage& msg, const int& fd)
+{
+	if (msg.params.empty())
+	{
+		single_join("", "", fd);
+		return ;
+	}
+	
+	std::string delimiter = ",";
+	std::string channels = msg.params[0];
+	std::string keys;
+	if (msg.params.size() >= 2)
+		keys = msg.params[1];
+	
+	while (!channels.empty())
+	{
+		std::string one_channel;
+		std::string one_key;
+		size_t k;
+		size_t i;
+		i = channels.find(delimiter);
+		one_channel = channels.substr(0, i);
+		k = keys.find(delimiter);
+		one_key = keys.substr(0, k);
+
+		single_join(one_channel, one_key, fd);
+		
+		if (one_channel.empty() || i == std::string::npos)
+			break;
+
+		channels = channels.substr(i);
+		if (!channels.empty() && channels[0] == ',')
+			channels = channels.substr(1);
+		
+		if (k != std::string::npos)
+		{
+			keys = keys.substr(k);
+			if (!keys.empty() && keys[0] == ',')
+				keys = keys.substr(1);
+		}
+	}
+	
+	return ;
+}
+
+
+// PART
 
 // If the user types "/part " without a word starting whith "#"
 // IRSSI considers that the user wants to quit the actual channel
@@ -788,7 +879,7 @@ void MiniIRCd::handle_oper(const IRCMessage& msg, const int fd)
 
 		os.str("");
 		os.clear();
-		os << ":MiniIRCd 221 " << u.usr_fd << "+O";
+		os << ":MiniIRCd 221 " << u.usr_fd << "+o";
 		sendLine(u.usr_fd, os.str());
 	}
 	else
@@ -849,37 +940,24 @@ void MiniIRCd::handle_mode(User& actual_user, IRCMessage msg)
 
 void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
 {
-	// std::cout << "=> handle_topic, params: ";
-	// std::cout << msg.params.size() << "\n";
-	// if (msg.params.size() == 1)
-	// 	std::cout << msg.params[0] << "\n";
-	// std::cout << "=> handle_topic, trailing: "; 
-	// std::cout << msg.trailing.size() << "\n";
-
+	std::string chnl_name;
+	std::string new_topic;
 	std::ostringstream os;
-	std::ostringstream os_t;
 	User u = users_.at(client_fd);
-
-	if (msg.params.empty()) {
-		// std::cout << "TOPIC: ERR_NEEDMOREPARAMS (461)\n";
-		
-		// ERR_NEEDMOREPARAMS (461)
-		// "<client> <command> :Not enough parameters"
-		os << ":miniircd 461 ";
+	if (msg.params.empty())
+	{
+		os << ":MiniIRCd 461 ";
 		os << u.nick << " ";
 		os << "TOPIC :Not enough parameters";
 		sendLine(client_fd, os.str());
 		return ;
 	}
-	std::string chnl_name = msg.params[0];
+	chnl_name = msg.params[0];
 
 	chnls_it_ = channels_.find(chnl_name);
-	if (chnls_it_ == channels_.end()) {
-		// std::cout << "TOPIC: ERR_NOSUCHCHANNEL (403)\n";
-
-		// ERR_NOSUCHCHANNEL (403)
-		// "<client> <channel> :No such channel"
-		os << ":miniircd 403 ";
+	if (chnls_it_ == channels_.end())
+	{
+		os << ":MiniIRCd 403 ";
 		os << u.nick << " ";
 		os << chnl_name;
 		os << " :No such channel";
@@ -888,12 +966,9 @@ void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
 	}
 	
 	Channel& c = chnls_it_->second;
-	if (!c.is_chnl_usr(u.nick)) {
-		// std::cout << "TOPIC: ERR_NOTONCHANNEL (442)\n";
-
-		// ERR_NOTONCHANNEL (442)
-		// "<client> <channel> :You're not on that channel"
-		os << ":miniircd 442 ";
+	if (!c.is_chnl_usr(u.nick))
+	{
+		os << ":MiniIRCd 442 ";
 		os << chnl_name;
 		os << " :You're not on that channel";
 		sendLine(client_fd, os.str());
@@ -901,16 +976,14 @@ void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
 	}
 
 	// only showing the topic
-	if (msg.params.size() == 1 && msg.trailing.empty())
+	new_topic = msg.trailing;
+	if (msg.params.size() == 1 && new_topic.empty())
 	{
-		// std::cout << "TOPIC: Show topic\n";
-
 		if (c.get_chnl_topic().empty())
 		{
-
 			// RPL_NOTOPIC (331)
 			// "<client> <channel> :No topic is set"
-			os << ":miniircd 331 ";
+			os << ":MiniIRCd 331 ";
 			os << u.nick << " ";
 			os << chnl_name;
 			os << " :No topic is set";
@@ -921,57 +994,34 @@ void MiniIRCd::handle_topic(const IRCMessage& msg, const int client_fd)
 		{
 			// RPL_TOPIC (332)
 			// "<client> <channel> :<topic>"
-			os << ":miniircd 332 ";
+			os << ":MiniIRCd 332 ";
 			os << u.nick << " ";
-
 			os << chnl_name << " :";
 			os << c.get_chnl_topic();
 			sendLine(client_fd, os.str());
-
-			// RPL_TOPICWHOTIME (333)
-			// "<client> <channel> <nick> <setat>"
-			os_t << ":miniircd 333 ";
-			os_t << u.nick << " ";
-
-			os_t << c.get_chnl_topic_time();
-			sendLine(client_fd, os_t.str());
-
 			return ;
 		}
-	} else {
-		// std::cout << "TOPIC: Change topic !\n";
-
-		// changing topic and alerting all channel members
-		// std::string new_topic = msg.trailing;
-
-		if (!c.channel_topic(u.nick, msg.trailing, os)) {
+	}
+	else
+	{
+		// Changing topic
+		
+		if (!c.channel_topic(u.nick, new_topic, os)) {
 			sendLine(client_fd, os.str());
 			return ;
 		}
 
-		// os << ":miniircd 332 ";
-		// // "<client> <channel> :<topic>"
-		// os << u.nick << " ";
+		os << ":MiniIRCd 332 ";
+		os << u.nick << " ";
+		os << chnl_name;
+		os << " :" << new_topic;
 
-		// os << chnl_name << " :";
-		// os << c.get_chnl_topic();
-
-		// :irc.example.com 333 nick #bar topic-setter 1487418032
-		os_t << ":miniircd 333 ";
-		os_t << u.nick << " ";
-		// "<client> <channel> <nick> <setat>"
-		os_t << c.get_chnl_topic_time();
-
-		std::cout << "TOPIC CHANGED\n";
-		std::cout << os.str() << "\n";
-		std::cout << os_t.str() << "\n";
-
-		std::vector<int> all_chnl_membs = chnl_members_.at(c.get_chnl_name());
+		std::vector<int> all_chnl_membs = chnl_members_.at(chnl_name);
 		std::vector<int>::iterator membs_it = all_chnl_membs.begin();
-
-		while (membs_it < all_chnl_membs.end()) {
+		// Alert all members that channel topic changed
+		while (membs_it < all_chnl_membs.end())
+		{
 			sendLine(*membs_it, os.str());
-			sendLine(*membs_it, os_t.str());
 			membs_it++;
 		}
 	}
@@ -1274,15 +1324,8 @@ void	MiniIRCd::handle_command(const std::string cmd, const IRCMessage msg,
 		handle_quit(msg.trailing, client_fd, i);
 		throw std::runtime_error("quit break");
 	} else if (cmd == "KILL") {
-		/*int this_client_index = -1;
-		this_client_index = */
-		// Change index i of pfds_[i] in run().
-		// if (this_client_index != -1)
-		// {
-		// 	i = this_client_index;
 		if (handle_kill(client_fd, msg))
 			throw std::runtime_error("kill break");
-		// }
 	} else {
 		sendLine(client_fd, std::string(":miniircd NOTICE * :Unknown command ") + cmd);
 	}
