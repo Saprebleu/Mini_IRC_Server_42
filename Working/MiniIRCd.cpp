@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/19 15:35:52 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/20 11:23:48 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -184,10 +184,10 @@ static void debug_print_raw(const std::string &label, const std::string &s) {
 	std::cerr << std::endl;
 }
 
-static std::string nick_or_fd(const User& u) {
-	if (!u.nick.empty()) return u.nick;
-	std::ostringstream os; os << "fd " << u.usr_fd; return os.str();
-}
+// static std::string nick_or_fd(const User& u) {
+// 	if (!u.nick.empty()) return u.nick;
+// 	std::ostringstream os; os << "fd " << u.usr_fd; return os.str();
+// }
 
 void MiniIRCd::send_numeric(int fd, const std::string& target, int code, const std::string& msg) {
 	std::ostringstream os;
@@ -364,89 +364,91 @@ bool MiniIRCd::handle_user(const IRCMessage& msg, const int& fd)
 void MiniIRCd::handle_join(const IRCMessage& msg, const int& fd)
 {
 	if (msg.params.empty())
+	{
 		sendLine(fd, ":miniircd 461 JOIN :Not enough parameters");
-	else {
-		User usr = users_.at(fd);
-		bool new_chanop = false;
-		//max channel name length (including #) is 200 characters
-		std::string chan = msg.params[0];
-		if (chan.empty()) {
-			// ERR_NEEDMOREPARAMS (461)
-			std::ostringstream	os;
-			os << ":miniircd 461 " << nick_or_fd(usr) << " JOIN :Not enough parameters";
-			sendLine(fd, os.str());
-			return ;
+		return;
+	}
+
+	User usr = users_.at(fd);
+	bool new_chanop = false;
+	//max channel name length (including #) is 200 characters
+	if (msg.params.empty()) {
+		// ERR_NEEDMOREPARAMS (461)
+		std::ostringstream	os;
+		os << ":miniircd 461 " << usr.nick << " JOIN :Not enough parameters";
+		sendLine(fd, os.str());
+		return ;
+	}
+	std::string chan = msg.params[0];
+
+
+	if (chan[0] != '#')
+		chan = std::string("#") + chan;
+	
+	this->chnls_it_ = channels_.find(chan);
+	bool join_success = true;
+	std::string detected_error = "";
+	
+	// This channel doesn't exist yet
+	if (this->chnls_it_ == channels_.end()) {
+		std::cout << usr.nick << " joined " << chan << "\n";
+		// Update 2 of the server's lists
+		channels_[chan] = Channel(chan, usr.nick);
+		chnl_members_[chan].push_back(fd);
+		new_chanop = true;
+		// No errors expected
+	} else {
+		Channel& existing_channel = this->chnls_it_->second;
+		join_success = existing_channel.channel_join(usr.nick, "", detected_error);
+		if (!join_success) {
+			sendLine(fd, detected_error);
+			return;
 		}
-
-		if (chan[0] != '#')
-			chan = std::string("#") + chan;
-		
-		this->chnls_it_ = channels_.find(chan);
-		bool join_success = true;
-		std::string detected_error = "";
-		
-		// This channel doesn't exist yet
-		if (this->chnls_it_ == channels_.end()) {
-			std::cout << usr.nick << " joined " << chan << "\n";
-			// Update 2 of the server's lists
-			channels_[chan] = Channel(chan, usr.nick);
-			chnl_members_[chan].push_back(fd);
-			new_chanop = true;
-			// No errors expected
-		} else {
-			Channel& existing_channel = this->chnls_it_->second;
-			join_success = existing_channel.channel_join(usr.nick, "", detected_error);
-			if (!join_success) {
-				sendLine(fd, detected_error);
-				return;
-			}
-			chnl_members_[chan].push_back(fd);
-			std::cout << usr.nick << " joined " << chan << "\n";
-
-		}
-
-		// Warn all channel members :
-		std::ostringstream joinmsg;
-		// joinmsg << ":" << usr.nick << " JOIN :" << chan;
-		joinmsg << ":" << usr.get_host_mask() << " JOIN :" << chan;
-		for (size_t k = 0; k < chnl_members_[chan].size(); ++k)
-			sendLine(chnl_members_[chan][k], joinmsg.str());
-		
-		// If it is a chanop
-		if (new_chanop) {
-			std::ostringstream os;
-			os << ":miniircd MODE " << chan << " +o " << usr.nick;
-			sendLine(fd, os.str());
-		}
-
-		// Send topic to the new channel member - RPL_TOPIC (332)
-		Channel& chnl = channels_.at(chan);
-		if (!chnl.get_chnl_topic().empty()) {
-			std::ostringstream os;
-			os << ":miniircd 332 " << usr.nick << " " << chan << " :" << chnl.get_chnl_topic();
-			sendLine(fd, os.str());
-		}
-
-		// Send list of chanel members to the new member
-		std::ostringstream names;
-		names << ":miniircd 353 " << (usr.nick.empty() ? "*" : usr.nick) << " = " << chan << " :";
-		for (size_t k = 0; k < chnl_members_[chan].size(); ++k) {
-			std::string prefix = "";
-			User& a_user = users_.at(chnl_members_[chan][k]);
-			bool is_chanop = chnl.is_chnl_op(a_user.nick);
-			if (is_chanop)
-				prefix = "@";
-			names << (a_user.nick.empty() ? nick_or_fd(a_user) : prefix + a_user.nick) << (k + 1 < chnl_members_[chan].size() ? " " : "");
-		}
-		sendLine(fd, names.str());
-		
-		std::ostringstream endnames;
-		endnames << ":miniircd 366 " << (usr.nick.empty() ? "*" : usr.nick) << " " << chan << " :End of /NAMES list.";
-		sendLine(fd, endnames.str());
-
-
+		chnl_members_[chan].push_back(fd);
+		std::cout << usr.nick << " joined " << chan << "\n";
 
 	}
+
+	// Warn all channel members :
+	std::ostringstream joinmsg;
+	// joinmsg << ":" << usr.nick << " JOIN :" << chan;
+	joinmsg << ":" << usr.get_host_mask() << " JOIN :" << chan;
+	for (size_t k = 0; k < chnl_members_[chan].size(); ++k)
+		sendLine(chnl_members_[chan][k], joinmsg.str());
+	
+	// If it is a chanop
+	if (new_chanop) {
+		std::ostringstream os;
+		os << ":miniircd MODE " << chan << " +o " << usr.nick;
+		sendLine(fd, os.str());
+	}
+
+	// Send topic to the new channel member - RPL_TOPIC (332)
+	Channel& chnl = channels_.at(chan);
+	if (!chnl.get_chnl_topic().empty()) {
+		std::ostringstream os;
+		os << ":miniircd 332 " << usr.nick << " " << chan << " :" << chnl.get_chnl_topic();
+		sendLine(fd, os.str());
+	}
+
+	// Send list of chanel members to the new member
+	std::ostringstream names;
+	names << ":miniircd 353 " << (usr.nick.empty() ? "*" : usr.nick) << " = " << chan << " :";
+	for (size_t k = 0; k < chnl_members_[chan].size(); ++k) {
+		std::string prefix = "";
+		User& a_user = users_.at(chnl_members_[chan][k]);
+		bool is_chanop = chnl.is_chnl_op(a_user.nick);
+		if (is_chanop)
+			prefix = "@";
+		names << prefix + a_user.nick
+				<< (k + 1 < chnl_members_[chan].size() ? " " : "");
+	}
+	sendLine(fd, names.str());
+	
+	std::ostringstream endnames;
+	endnames << ":miniircd 366 " << (usr.nick.empty() ? "*" : usr.nick) << " " << chan << " :End of /NAMES list.";
+	sendLine(fd, endnames.str());
+
 }
 
 // If the user types "/part " without a word starting whith "#"
@@ -555,7 +557,7 @@ void MiniIRCd::handle_privmsg(const IRCMessage& msg, const int& fd)
 			if (v[k] == fd)
 				continue;
 			std::ostringstream pm;
-			pm << ":" << nick_or_fd(sender) << " PRIVMSG " << target << " :" << text;
+			pm << ":" << sender.nick << " PRIVMSG " << target << " :" << text;
 			sendLine(v[k], pm.str());
 		}
 	} else {
@@ -569,7 +571,7 @@ void MiniIRCd::handle_privmsg(const IRCMessage& msg, const int& fd)
 		} else {
 			int od = this->nicks_it_->second;
 			std::ostringstream pm;
-			pm << ":" << nick_or_fd(sender) << " PRIVMSG " << target << " :" << text;
+			pm << ":" << sender.usr_fd << " PRIVMSG " << target << " :" << text;
 			sendLine(od, pm.str());
 		}
 	}
@@ -579,7 +581,7 @@ void MiniIRCd::handle_quit(const std::string reason, const int fd, int i)
 {
 	User& u = users_.at(fd);
 	std::ostringstream quit_message;
-	quit_message << ":" << u.get_host_mask() << " QUIT :Client Quit: " << reason;
+	quit_message << ":" << u.get_host_mask() << " QUIT :Quit: " << reason;
 
 	// Iterate through all the channels of the server, where the user is
 	chnl_mem_it_ = chnl_members_.begin();
@@ -782,6 +784,11 @@ void MiniIRCd::handle_oper(const IRCMessage& msg, const int fd)
 	{
 		u.is_oper = true;
 		os << "381 " << u.nick << " :You are now an IRC operator";
+		sendLine(u.usr_fd, os.str());
+
+		os.str("");
+		os.clear();
+		os << ":MiniIRCd 221 " << u.usr_fd << "+O";
 		sendLine(u.usr_fd, os.str());
 	}
 	else
