@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:12 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 12:26:09 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/21 16:58:43 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,6 +36,7 @@ public :
 	unsigned int			getCurrChannel(void) const;
 	bool					isAuth(void);
 	std::list<unsigned int> &getJoinedChannels(void);
+    std::string				getHostMask(void) const; // nick!~user@host
 
 	void					setFd(int fd);
 	void					setInvisible(bool isInvisible);

@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:35 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 12:26:47 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/21 16:59:47 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -107,6 +107,12 @@ bool	User::isAuth(void) {
 
 std::list<unsigned int>	&User::getJoinedChannels(void) {
 	return joinedChannels_;
+}
+
+std::string User::getHostMask(void) const {
+	std::string nick = nickname_.empty() ? "*" : nickname_;
+	std::string user = username_.empty() ? "user" : username_;
+	return nick + "!~" + user + "@localhost";
 }
 
 void	User::setFd(int fd) {

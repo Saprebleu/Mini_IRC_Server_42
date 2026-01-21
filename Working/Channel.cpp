@@ -6,13 +6,12 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/19 18:14:03 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/21 16:58:16 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Channel.hpp"
 #include "MiniIRCd.hpp"
-#include "Command.hpp"
 #include <iostream>
 
 Channel::Channel(void) {}
@@ -181,17 +180,26 @@ bool	Channel::broadcast(MiniIRCd *server, User *sender, std::string message) {
 }
 
 bool	Channel::disconnectUser(MiniIRCd *server, User *user, std::string reason) {
-	std::cout << user->getNickname() << " has left " << name_ << "\n";
+	std::string part_msg;
+
+	if (reason.empty())
+		part_msg = ":" + user->getHostMask() + " PART " + name_ + " :";
+	else
+		part_msg = ":" + user->getHostMask() + " PART " + name_ + " :" + reason;
+
+	broadcast(server, NULL, part_msg);
+
 	removeMember(user);
 	removeOperator(user);
 	removeInvited(user);
+
 	user->removeJoinedChannel(id_);
+
+	std::cout << user->getNickname() << " has left " << name_ << "\n";
+
 	if (members_.empty() && operators_.empty())
 		return false;
-	if (reason.length() == 0)
-		broadcast(server, NULL, PARTNOREASON(user->getNickname(), user->getUsername(), name_));
-	else
-		broadcast(server, NULL, PART(user->getNickname(), user->getUsername(), name_, reason));
+
 	return true;
 }
 
