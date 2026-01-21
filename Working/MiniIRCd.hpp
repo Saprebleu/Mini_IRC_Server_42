@@ -6,93 +6,96 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/12 12:55:27 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/21 12:29:05 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
+#pragma once
+
+#include <exception>
+#include <netinet/in.h>
 #include <string>
 #include <map>
+#include <set>
 #include <vector>
-#include <iomanip>
-#include <sstream>
-#include <algorithm>
 #include <csignal>
-
-struct IRCMessage;
-class Channel;
-class User;
-
-// struct Client {
-// 	int fd;
-// 	std::string nick;
-// 	std::string user;
-// 	std::string real;
-// 	bool registered;
-// 	bool pass_ok;
-// 	std::string inbuf;
-// 	std::string outbuf;
-// 	Client(): fd(-1), registered(false), pass_ok(false) {}
-// };
+#include "User.hpp"
+#include "Channel.hpp"
 
 class MiniIRCd {
 public:
 	static volatile sig_atomic_t shutdown;
 
+	MiniIRCd(void);
 	MiniIRCd(const std::string& port, const std::string& password = " ");
+	MiniIRCd(const MiniIRCd &other);
+
+	const std::string			&getPassword(void) const;
+	std::set<std::string>		getNicknames(void) const;
+	std::map<std::string, int>	getNickMap(void) const;
+	std::map<int, User *>		getUsers(void) const;
+	std::vector<Channel *>		getChannels(void) const;
+	User						*getUserByNickname(const std::string &nickname);
+	User						*getUserByFd(int fd);
+	Channel						*getChannelById(int id);
+	Channel						*getChannelByName(std::string name);
+
+	void						addNickname(std::string nickname, int fd);
+	bool						addChannel(std::string channelName, User *creator, std::string password);
+
+	void						monitorWriteEvent(int fd, bool enable);
+
+	void						run(); // Run loop throw exception on error
+	void						disconnectUser(int fd);
+	void						deleteChannel(Channel *channel);
+
 	~MiniIRCd();
-	
-	int run(); // blocking run loop, returns 0 on clean exit
 
 private:
-	std::string oper_password_;
-	std::string port_;
-	std::string server_password_;
-	int listenfd_;
-	// std::map<int, Client> clients_;
+	std::vector<struct pollfd>	pollfds_;
+	int							server_socket_;
+	int							max_chan_id_;
+	sockaddr_in					socket_infos_;
+	std::string					oper_password_;
+	std::string					port_;
+	std::string					server_password_;
+	std::string					created_time_;
+	std::set<std::string>		nicknames_;
+	std::map<std::string, int>	nick_map_;
+	std::map<int, User *>		users_;
+	std::vector<Channel *>		channels_;
 
-	std::map<std::string, int> nick_map_;
-	std::map<std::string, int>::iterator nicks_it_;
-	std::vector<struct pollfd> pfds_;
-	std::vector<struct pollfd>::iterator pfds_it_;
+	void	newUser(void);
+	void	readUser(int fd);
 
-	std::map<int, User> users_;
-	std::map<int, User> opers_;
-	std::map<int, User>::iterator usr_it_;
+	void	setCreatedTime(void);
+	void	sendWelcomeMessage(int fd);
 
-	// channel's name + list of its members' fds
-	std::map<std::string, std::vector<int> > chnl_members_;
-	std::map<std::string, std::vector<int> >::iterator chnl_mem_it_;
-	// list of channels, listed by names
-	std::map<std::string, Channel> channels_;
-	std::map<std::string, Channel>::iterator chnls_it_;
-
-	int find_pollfd_index(int fd);
-	void flush_outgoing(int idx);
-	void sendLine(int fd, const std::string& line);
-	void send_numeric(int fd, const std::string& target, int code, const std::string& msg);
-
-	int make_listen();
-	void handle_ping(const IRCMessage& msg, const int& fd);
-	bool handle_pass(const IRCMessage& msg, const int& fd, int i);
-	void handle_nick(const IRCMessage& msg, const int& fd);
-	void handle_user(const IRCMessage& msg, const int& fd);
-	void handle_join(const IRCMessage& msg, const int& fd);
-	void handle_part(const IRCMessage& msg, const int& fd);
-	void handle_privmsg(const IRCMessage& msg, const int& fd);
-	void handle_quit(const int fd, int i);
-	void handle_cap(const IRCMessage& msg, const int& fd);
-	void handle_who(const IRCMessage& msg, const int& fd);
-	void handle_mode(User& actual_user, IRCMessage msg);
-	void handle_oper(User& actual_user, const IRCMessage& msg);
-	void handle_kill(const int killer_fd, const IRCMessage& msg);
-	void handle_invite(const IRCMessage& msg, const int inviter_fd);
-	void handle_kick(const IRCMessage& msg, const int kicker_fd);
-	void handle_topic(const IRCMessage& msg, const int client_fd);
-	void handle_command(const std::string cmd, const IRCMessage msg, int client_fd, User actual_user, int i);
+	bool	handle_command(int fd, std::string cmd);
 
 };
 
-#include "Channel.hpp"
-#include "User.hpp"
-#include "IRCParser.hpp"
+class SocketErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};
 
+class BindErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};
+
+class ListenErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};
+
+class AcceptErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};
+
+class PollErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};

@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:52:54 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/09 14:39:53 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/14 17:05:46 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -68,5 +68,11 @@ int main(int argc, char** argv)
 	port = argv[1];
 	password = argv[2];
 	MiniIRCd s(port, password);
-	return s.run();
+	try {
+		s.run();
+	} catch (std::exception &e) {
+		std::cout << e.what() << std::endl;
+		return 1;
+	}
+	return 0;
 }

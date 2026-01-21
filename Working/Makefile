@@ -6,20 +6,22 @@
 #    By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/04 09:45:40 by dgerhard          #+#    #+#              #
-#    Updated: 2026/01/09 13:08:37 by rbaticle         ###   ########.fr        #
+#    Updated: 2026/01/21 16:47:03 by rbaticle         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME = ircserv
 
 RM = rm -rf
-CC = c++
+CC = clang++
 CFLAGS = -std=c++98 -Wall -Wextra -Werror
 SRC = main.cpp \
 	  MiniIRCd.cpp \
 	  IRCParser.cpp \
 	  Channel.cpp \
-	  User.cpp
+	  Command.cpp \
+	  User.cpp \
+	  Utils.cpp
 
 OBJS_DIR = .objs/
 OBJ = $(SRC:.cpp=.o)
