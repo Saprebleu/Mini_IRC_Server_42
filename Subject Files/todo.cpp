@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/25 14:16:15 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/20 11:35:28 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/24 21:58:26 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -33,27 +33,28 @@ TODO: • WHOIS: is the actual version valid? Could you implement a better
 
 => Jeanne:
 
-TODO: • USER: try to send a <realname with spaces> (ex "John Doe") -> should be valid.
-TODO: • OPER: on success, the new operator should also recieve the 221 reply.
++ added an std::set un User class, to have user's list of channels,
+  a Channel can alert all of his users by their fds...
+
+DONE: • USER: try to send a <realname with spaces> (ex "John Doe") -> should be valid.
+DONE: • OPER: on success, the new operator should also recieve the 221 reply.
 		On server name mismatch -> 464 error.
-TODO: • JOIN: parsing for several channels with keys.
+DONE: • JOIN: parsing for several channels with keys.
 		 • channel name syntax : CHANNELLEN, (CHANTYPES?), RFC 2812 -> "channel names"
-		 • key: syntax (no spaces, length ...), if the syntax is wrong 696 error is sent.
+		 • key: syntax is quite permissive, but "x" is forbidden.
 		 • limit: send 471 error when a channel is full.
 		   (optionnal: CHANLIMIT variable defines the limit of users for a channel).
-		 • send information about channel modes and creation time on new connection:
-		   324, then 329.
-TODO: • PART: parsing for several channels (as for JOIN).
-TODO: • KICK: add a default message as reason for KICK.
+		 • send information about channel modes 324 after JOIN.
+DONE: • PART: parsing for several channels (as for JOIN).
+DONE: • KICK: add a default message as reason for KICK.
 		Is it possible to limit the number of users that are kicked at once
 		-> TARGMAX?
-TODO: • MODE:
-		 • user mode: add 401, 501 error messages. And 221 on success.
-		 • channel mode: add 472 error on unknown flag.
-		   When MODE is asked without <modestring> : send
+DONE: • MODE:
+		 • No user mode.
+		 • When MODE is asked without <modestring> : send
 		   324 (actuel channel modes), then,
 		   329 (<client> <channel> <creatiiontime>)
-TODO: • PRIVMSG: add 404 and 412 errors.
+DONE: • PRIVMSG: add 404 and 412 errors.
 
 
 Concerning the Server:
@@ -168,24 +169,6 @@ correspond to all the useful commands:
 
 //Bot
 1. What does the bot need to do? /Together
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 */
