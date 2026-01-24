@@ -6,15 +6,15 @@
 #    By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/04 09:45:40 by dgerhard          #+#    #+#              #
-#    Updated: 2026/01/14 14:11:38 by jayzatov         ###   ########.fr        #
+#    Updated: 2026/01/24 12:45:54 by jayzatov         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME = ircserv
-
 RM = rm -rf
 CC = clang++
-CFLAGS = -std=c++98 -Wall -Wextra -Werror
+CFLAGS = -g -std=c++98 -Wall -Wextra -Werror 
+# --analyze -Xanalyzer -analyzer-output=text
 SRC = main.cpp \
 	  MiniIRCd.cpp \
 	  IRCParser.cpp \
@@ -35,12 +35,12 @@ $(OBJS_DIR)%.o: %.cpp
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ -c $<
 
-fsan:
-	$(CC) $(CFLAGS) -g3 -fsanitize=address $(SRC) -o $(NAME)
+fsan:dress $(SRC) -o $(NAME)
 
 debug:
 	$(CC) $(CFLAGS) -g3 $(SRC) -o $(NAME)
 
+	$(CC) $(CFLAGS) -g3 -fsanitize=ad
 clean:
 	$(RM) $(OBJS_DIR)
 
