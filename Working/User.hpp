@@ -23,7 +23,7 @@ class User
 	std::string real;
     std::string inbuf;
 	std::string outbuf;
-
+    std::set<std::string> joined_channels;
 
     std::string get_host_mask() const;
 

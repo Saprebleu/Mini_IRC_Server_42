@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/20 20:03:26 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/01/24 20:01:08 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,6 +17,7 @@
 #include <sstream>
 #include <algorithm>
 #include <csignal>
+#include <cctype>
 
 #define MAX_NICKLEN 10
 #define OPER_PASSWORD "operpass"
@@ -24,6 +25,7 @@
 #define LISTEN_BACKLOG 16
 #define MAX_EAGAIN_RETRIES 5
 #define CHANNELLEN 20
+#define CHANLIMIT 5
 
 struct IRCMessage;
 class Channel;
@@ -56,8 +58,8 @@ private:
 	std::string server_password_;
 	int listenfd_;
 
-	std::map<std::string, int> nick_map_;
-	std::map<std::string, int>::iterator nicks_it_;
+	// std::map<std::string, int> nick_map_;
+	// std::map<std::string, int>::iterator nicks_it_;
 	std::vector<struct pollfd> pfds_;
 
 	std::map<int, User> users_;
@@ -70,37 +72,45 @@ private:
 	std::map<std::string, Channel> channels_;
 	std::map<std::string, Channel>::iterator chnls_it_;
 
-	int find_pollfd_index(int fd);
-	void flush_outgoing(int idx);
-	void sendLine(int fd, const std::string& line);
+
+	// So we won't need nick_map_ anymore:
+	bool existing_user(const std::string& user_nickname, int& fd);
+	
+	int find_pollfd_index(const int& fd);
+	void flush_outgoing(const int& idx);
+	void sendLine(const int& fd, const std::string& line);
 	// void send_numeric(int fd, const std::string& target, int code, const std::string& msg);
 
 	int make_listen();
 	void handle_ping(const IRCMessage& msg, const int& fd);
-	bool handle_pass(const IRCMessage& msg, const int& fd, int i);
+	bool handle_pass(const IRCMessage& msg, const int& fd, const int& i);
 	void handle_nick(const IRCMessage& msg, const int& fd);
-	bool nickname_verified(std::string& newnick, int fd);
+	bool nickname_verified(std::string& newnick, const int& fd);
 	bool handle_user(const IRCMessage& msg, const int& fd);
 	void handle_join(const IRCMessage& msg, const int& fd);
-	void single_join(std::string chan, std::string key, const int fd);
-	bool join_channel(Channel& existing_channel, const std::string user_nick, const std::string key, std::string& detected_error);
-	void join_channel_info(bool new_chanop, Channel joined_channel, int fd, const std::string nick);
-	bool join_has_error(std::string& channel_name, const int fd);
+	void single_join(std::string channel_name, const std::string key, const int& fd);
+	void joined_channel_info(const bool new_chanop, const Channel& joined_channel, const User& new_user);
+	bool join_has_error(std::string& channel_name, const int& fd);
 	bool channelname_verified(std::string& channel_name);
-	bool join_new_channel(const std::string channel_name, const std::string user_name, const int fd);
+	bool join_new_channel(const std::string& channel_name, const User& new_user);
+	bool join_channel(Channel& existing_channel, const User& new_user, const std::string& key, std::string& detected_error);
 	void handle_part(const IRCMessage& msg, const int& fd);
+	void single_part(std::string channel_name, const std::string& reason, const int& fd);
+
 	void handle_privmsg(const IRCMessage& msg, const int& fd);
-	void handle_quit(const std::string reason, const int fd, int i);
+	void privmsg_to_channel(const User& sender, const std::string& target, const std::string& text);
+	void privmsg_to_user(const User& sender, const std::string& target, const std::string& text);
+
+	void handle_quit(const std::string& reason, int fd, const int i);
 	void handle_cap(const IRCMessage& msg, const int& fd);
 	void handle_who(const IRCMessage& msg, const int& fd);
-	void handle_mode(User& actual_user, IRCMessage msg);
-	void handle_oper(const IRCMessage& msg, const int fd);
-	bool handle_kill(const int killer_fd, const IRCMessage& msg);
-	void handle_invite(const IRCMessage& msg, const int inviter_fd);
-	void handle_kick(const IRCMessage& msg, const int kicker_fd);
-	void handle_topic(const IRCMessage& msg, const int client_fd);
-	void handle_command(const std::string cmd, const IRCMessage msg, int client_fd, User actual_user, int i);
-
+	void handle_mode(const IRCMessage& msg, const int& fd);
+	void handle_oper(const IRCMessage& msg, const int& fd);
+	bool handle_kill(const IRCMessage& msg, const int& killer_fd);
+	void handle_invite(const IRCMessage& msg, const int& inviter_fd);
+	void handle_kick(const IRCMessage& msg, const int& kicker_fd);
+	void handle_topic(const IRCMessage& msg, const int& client_fd);
+	void handle_command(const std::string& cmd, const IRCMessage msg, const int& client_fd, User& actual_user, const int& i);
 };
 
 #include "Channel.hpp"

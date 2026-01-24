@@ -20,6 +20,7 @@ User::User(const User& another)
         this->nick = another.nick;
         this->user = another.user;
         this->real = another.real;
+        this->joined_channels = another.joined_channels;
     }
 }
 
@@ -34,6 +35,7 @@ User& User::operator=(const User& another)
         this->nick = another.nick;
         this->user = another.user;
         this->real = another.real;
+        this->joined_channels = another.joined_channels;
     }
 
     return (*this);
