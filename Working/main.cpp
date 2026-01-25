@@ -6,12 +6,13 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:52:54 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/14 17:05:46 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/24 18:11:13 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "MiniIRCd.hpp"
 #include <iostream>
+#include <cstdlib>
 
 int parseArgs(const std::string port, const std::string password)
 {

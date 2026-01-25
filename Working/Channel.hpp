@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 15:30:19 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 12:30:32 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/24 18:24:05 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,7 @@
 #include "User.hpp"
 #include <list>
 #include <string>
+#include <vector>
 
 class Channel {
 public:
@@ -44,6 +45,7 @@ public:
 	void				addInvited(User *user);
 	void				removeInvited(User *user);
 	void				setUserLimit(int limit);
+	void				setTopic(std::string topic);
 
 	bool				isMember(User *user);
 	bool				isOperator(User *user);
@@ -56,7 +58,6 @@ public:
 
 private:
 	bool				invite_mode_; // i mode
-	bool				k_mode_; // Password protected
 	bool				t_mode_; // Topic modification restricted
 	unsigned int		user_limit_; // l mode
 	int					id_;

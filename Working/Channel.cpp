@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 16:58:16 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/24 18:59:27 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -145,6 +145,10 @@ void	Channel::setUserLimit(int limit) {
 	user_limit_ = limit;
 }
 
+void	Channel::setTopic(std::string topic) {
+	topic_ = topic;
+}
+
 bool	Channel::isMember(User *user) {
 	for (std::list<User *>::iterator it = members_.begin(); it != members_.end(); it++) {
 		if ((*it)->getNickname() == user->getNickname())
@@ -180,14 +184,14 @@ bool	Channel::broadcast(MiniIRCd *server, User *sender, std::string message) {
 }
 
 bool	Channel::disconnectUser(MiniIRCd *server, User *user, std::string reason) {
-	std::string part_msg;
+	std::string quit_msg;
 
 	if (reason.empty())
-		part_msg = ":" + user->getHostMask() + " PART " + name_ + " :";
+		quit_msg = ":" + user->getHostMask() + " QUIT " + name_ + " :";
 	else
-		part_msg = ":" + user->getHostMask() + " PART " + name_ + " :" + reason;
+		quit_msg = ":" + user->getHostMask() + " QUIT " + name_ + " :" + reason;
 
-	broadcast(server, NULL, part_msg);
+	broadcast(server, NULL, quit_msg);
 
 	removeMember(user);
 	removeOperator(user);

@@ -6,13 +6,12 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/21 12:29:05 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/24 18:26:26 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #pragma once
 
-#include <exception>
 #include <netinet/in.h>
 #include <string>
 #include <map>
@@ -39,7 +38,11 @@ public:
 	User						*getUserByFd(int fd);
 	Channel						*getChannelById(int id);
 	Channel						*getChannelByName(std::string name);
-
+	std::string					getOperPassword(void) const;
+	std::string					getCreationTime(void) const;
+	bool						isOperator(User *user) const;
+	
+	void						addOperator(User *user);
 	void						addNickname(std::string nickname, int fd);
 	bool						addChannel(std::string channelName, User *creator, std::string password);
 
@@ -64,12 +67,12 @@ private:
 	std::map<std::string, int>	nick_map_;
 	std::map<int, User *>		users_;
 	std::vector<Channel *>		channels_;
+	std::set<int>				operators_;
 
 	void	newUser(void);
 	void	readUser(int fd);
 
 	void	setCreatedTime(void);
-	void	sendWelcomeMessage(int fd);
 
 	bool	handle_command(int fd, std::string cmd);
 

@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:12 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 16:58:43 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/23 16:53:18 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,7 +36,6 @@ public :
 	unsigned int			getCurrChannel(void) const;
 	bool					isAuth(void);
 	std::list<unsigned int> &getJoinedChannels(void);
-    std::string				getHostMask(void) const; // nick!~user@host
 
 	void					setFd(int fd);
 	void					setInvisible(bool isInvisible);
@@ -52,6 +51,9 @@ public :
 	bool					bufferMessage(MiniIRCd *server, std::string msg);
 	void					addJoinedChannel(unsigned int channel);
 	void					removeJoinedChannel(unsigned int channel);
+	bool					isValidNickname(const std::string &nick) const;
+	bool					isValidUsername(const std::string &username) const;
+	std::string				getHostMask(void) const; // nick!~user@host
 
 	~User(void);
 

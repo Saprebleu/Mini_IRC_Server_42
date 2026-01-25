@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/21 12:24:42 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/25 15:35:59 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,6 +18,7 @@
 #include "Command.hpp"
 
 #include <asm-generic/socket.h>
+#include <ctime>
 #include <netinet/in.h>
 #include <stdexcept>
 #include <sys/types.h>
@@ -30,6 +31,9 @@
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <sys/socket.h>
+#include <cstdlib>
+#include <algorithm>
+#include <csignal>
 
 #include <iostream>
 #include <sstream>
@@ -42,11 +46,11 @@ static void signal_handler(int signum) {
 }
 
 MiniIRCd::MiniIRCd(const std::string& port, const std::string& password) : oper_password_("operpass"),
-												port_(port), server_password_(password) {
+						port_(port), server_password_(password) {
 	socklen_t	size;
 
 	socket_infos_.sin_family = AF_INET;
-	socket_infos_.sin_port = htons(atoi(port_.c_str()));
+	socket_infos_.sin_port = htons(std::atoi(port_.c_str()));
 	socket_infos_.sin_addr.s_addr = inet_addr("127.0.0.1");
 	size = sizeof(socket_infos_);
 
@@ -65,6 +69,9 @@ MiniIRCd::MiniIRCd(const std::string& port, const std::string& password) : oper_
 
 	if (listen(server_socket_, 20) == -1)
 		throw ListenErrorException();
+
+	std::signal(SIGINT, signal_handler);
+	std::signal(SIGTERM, signal_handler);
 
 	struct pollfd	new_pfd;
 	new_pfd.fd = server_socket_;
@@ -121,7 +128,7 @@ User	*MiniIRCd::getUserByFd(int fd) {
 Channel	*MiniIRCd::getChannelById(int id) {
 	std::vector<Channel *>::iterator	it;
 	for (it = channels_.begin(); it != channels_.end(); it++) {
-		if ((*it)->getId() == id)
+		if ((*it)->getId() == static_cast<unsigned int>(id))
 			return *it;
 	}
 	return NULL;
@@ -134,6 +141,24 @@ Channel	*MiniIRCd::getChannelByName(std::string name) {
 			return *it;
 	}
 	return NULL;
+}
+
+std::string	MiniIRCd::getOperPassword(void) const {
+	return oper_password_;
+}
+
+std::string	MiniIRCd::getCreationTime(void) const {
+	return created_time_;
+}
+
+bool	MiniIRCd::isOperator(User *user) const {
+	if (operators_.find(user->getFd()) != operators_.end())
+		return true;
+	return false;
+}
+
+void	MiniIRCd::addOperator(User *user) {
+	operators_.insert(user->getFd());
 }
 
 void	MiniIRCd::addNickname(std::string nickname, int fd) {
@@ -196,18 +221,36 @@ void	MiniIRCd::disconnectUser(int fd) {
 	if (user == NULL)
 		return;
 
-	std::list<unsigned int> chans = user->getJoinedChannels();
+	std::string reason = "Client Quit";
+	std::string	quitMsg = ":" + user->getHostMask() + " QUIT :" + reason;
 
-	for (size_t i = 0; i < user->getJoinedChannels().size(); i++) {
-		Channel	*channel = channels_[i];
-		if (channel->isMember(user) && !channel->disconnectUser(this, user, "")) {
-			std::cout << "Channel " << channel->getName() << " destroyed\n";
-			delete channel;
-			channels_.erase(channels_.begin() + i);
-			i = 0;
+
+	std::list<unsigned int> joined_chans = user->getJoinedChannels();
+
+	for (std::list<unsigned int>::iterator it = joined_chans.begin(); it != joined_chans.end(); it++) {
+		unsigned int chan_id = *it;
+		Channel *channel = getChannelById(chan_id);
+
+		if (channel) {
+			channel->broadcast(this, user, quitMsg);
+
+			channel->removeMember(user);
+			if (channel->isOperator(user))
+				channel->removeOperator(user);
+
+			if (channel->getMembers().empty() && channel->getOperators().empty()) {
+				std::cout << "Channel " << channel->getName() << " destroyed\n";
+				deleteChannel(channel);
+			}
 		}
 	}
-	std::string	nickname = user->getNickname();
+
+	user->bufferMessage(this, quitMsg);
+
+	if (operators_.find(fd) != operators_.end())
+		operators_.erase(fd);
+
+	user->sendMessages(this);
 
 	for (std::vector<struct pollfd>::iterator it = pollfds_.begin(); it != pollfds_.end(); it++) {
 		if (it->fd == fd) {
@@ -216,7 +259,9 @@ void	MiniIRCd::disconnectUser(int fd) {
 		}
 	}
 
-	close(fd);
+	std::string	nickname = user->getNickname();
+
+	close(fd); 
 	nick_map_.erase(nickname);
 	delete user;
 	users_.erase(fd);
@@ -252,12 +297,22 @@ void	MiniIRCd::readUser(int fd) {
 	if (users_[fd]->isAuth()) {
 		std::cout << users_[fd]->getNickname() << ": " << msg << "\n";
 	} else
-		std::cout << "[" << fd << "]: " << msg << "\n";
+	std::cout << "[" << fd << "]: " << msg << "\n";
 
 	for (std::vector<std::string>::iterator it = lines.begin(); it != lines.end(); it++) {
 		if (!handle_command(fd, *it))
 			break;
 	}
+}
+
+void	MiniIRCd::setCreatedTime(void) {
+	time_t	now = time(0);
+	std::string	timestr = ctime(&now);
+
+	if (!timestr.empty() && timestr[timestr.size() - 1] == '\n')
+		timestr.erase(timestr.size() - 1);
+
+	created_time_ = timestr;
 }
 
 void MiniIRCd::run() {
@@ -278,7 +333,7 @@ void MiniIRCd::run() {
 				else
 					readUser(pollfds_[i].fd);
 			}
-			
+
 			if (pollfds_[i].revents & POLLOUT) {
 				User	*u = getUserByFd(pollfds_[i].fd);
 				if (u)
@@ -320,10 +375,6 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 		// 	&& !this->usr_it_->second.registered)
 		if (!Command::handle_user(this, users_[fd], cmd))
 			return false;
-		if (!users_[fd]->isWelcomeSent() && users_[fd]->isAuth()) {
-			sendWelcomeMessage(fd);
-			std::cout << users_[fd]->getNickname() << "successfully authentified\n";
-		}
 		// else
 		//  	break;
 	} else if (cmd.command == "OPER") {
@@ -335,14 +386,7 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 		// How to handle it inside IRCMessage?
 		return (Command::handle_join(this, users_[fd], cmd));
 	} else if (cmd.command == "PART") {
-		Channel	*chan = getChannelByName(Command::handle_part(this, users_[fd], cmd));
-		if (chan && chan->getMembers().size() == 0 && chan->getOperators().size() == 0) {
-			std::vector<Channel *>::iterator	it = std::find(channels_.begin(), channels_.end(), chan);
-			if (it != channels_.end()) {
-				delete *it;
-				channels_.erase(it);
-			}
-		}
+		return (Command::handle_part(this, users_[fd], cmd));
 	} else if (cmd.command == "WHO") {
 		return (Command::handle_who(this, users_[fd], cmd));
 	} else if (cmd.command == "WHOIS") {
@@ -368,15 +412,12 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 		return (Command::handle_kick(this, users_[fd], cmd));
 	} else if (cmd.command == "QUIT") {
 		Command::handle_quit(this, users_[fd], cmd);
-		throw std::runtime_error("quit break");
+		return false;
 	} else if (cmd.command == "KILL") {
 		Command::handle_kill(this, users_[fd], cmd);
-		std::ostringstream	os;
-		os << "kill break, killer fd : " << fd;
-		throw std::runtime_error(os.str());
-	} else {
-		users_[fd]->bufferMessage(this, NO_CMD(cmd.command));
-	}
+		return true;
+	} else
+	ERR_NOCMD(this, users_[fd], cmd.command);
 	return true;
 }
 

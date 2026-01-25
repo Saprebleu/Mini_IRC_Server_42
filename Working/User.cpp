@@ -6,12 +6,13 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:35 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/21 16:59:47 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/24 19:11:34 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "User.hpp"
 #include "MiniIRCd.hpp"
+#include <cctype>
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <iostream>
@@ -109,12 +110,6 @@ std::list<unsigned int>	&User::getJoinedChannels(void) {
 	return joinedChannels_;
 }
 
-std::string User::getHostMask(void) const {
-	std::string nick = nickname_.empty() ? "*" : nickname_;
-	std::string user = username_.empty() ? "user" : username_;
-	return nick + "!~" + user + "@localhost";
-}
-
 void	User::setFd(int fd) {
 	fd_ = fd;
 }
@@ -141,10 +136,12 @@ void	User::setWelcomeSent(bool welcomeSent) {
 
 void	User::setNickname(std::string nickname) {
 	nickname_ = nickname;
+	nicknameSet_ = true;
 }
 
 void	User::setUsername(std::string username) {
 	username_ = username;
+	usernameSet_ = true;
 }
 
 void	User::setCurrChannel(unsigned int channel) {
@@ -154,7 +151,10 @@ void	User::setCurrChannel(unsigned int channel) {
 bool	User::sendMessages(MiniIRCd *server) {
 	if (to_send_.length() == 0)
 		return false;
-	if (send(fd_, to_send_.c_str(), to_send_.size(), 0) == -1) {
+
+	int	sent_bytes = send(fd_, to_send_.c_str(), to_send_.size(), 0);
+
+	if (sent_bytes == -1) {
 		if (nicknameSet_) {
 			std::cout << "Couldn't send message to : " << nickname_ << "\n";
 		} else
@@ -164,8 +164,11 @@ bool	User::sendMessages(MiniIRCd *server) {
 	if (nicknameSet_) {
 		std::cout << "Message sent to " << nickname_ << " : " << to_send_ << "\n";
 	}
-	to_send_ = "";
-	server->monitorWriteEvent(fd_, false);
+
+	to_send_.erase(0, sent_bytes);
+
+	if (to_send_.length() == 0)
+		server->monitorWriteEvent(fd_, false);
 	return true;
 }
 
@@ -182,6 +185,36 @@ void	User::addJoinedChannel(unsigned int channel) {
 
 void	User::removeJoinedChannel(unsigned int channel) {
 	joinedChannels_.remove(channel);
+}
+
+bool	User::isValidNickname(const std::string &nick) const {
+	if (nick.empty() || nick.size() > 10) return false;
+	if (!std::isalpha(nick[0])) return false;
+	for (size_t i = 0; i < nick.size(); ++i) {
+		char	c = nick[i];
+		if (!std::isprint(c)) return false;
+		if (!(std::isalnum(c) || c == '-' || c == '_' || c == '\\' || c == '|' || c == '[' || c == ']'))
+			return false;
+	}
+	return true;
+}
+
+bool	User::isValidUsername(const std::string &username) const {
+	if (username.empty() || username.size() > 10) return false;
+	if (!std::isalpha(username[0])) return false;
+	for (size_t i = 0; i < username.size(); ++i) {
+		char	c = username[i];
+		if (!std::isprint(c)) return false;
+		if (!(std::isalnum(c) || c == '-' || c == '_' || c == '\\' || c == '|' || c == '[' || c == ']'))
+			return false;
+	}
+	return true;
+}
+
+std::string User::getHostMask(void) const {
+	std::string nick = nickname_.empty() ? "*" : nickname_;
+	std::string user = username_.empty() ? "user" : username_;
+	return nick + "!~" + user + "@localhost";
 }
 
 User::~User(void) {}
