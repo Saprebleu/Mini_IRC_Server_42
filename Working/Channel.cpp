@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/26 14:04:31 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/26 14:32:17 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -98,6 +98,10 @@ void	Channel::setPassword(std::string password) {
 }
 
 void	Channel::addOperator(User *op) {
+	for (std::vector<User *>::iterator it = operators_.begin(); it != operators_.end(); it++) {
+		if (*it == op)
+			return ;
+	}
 	operators_.push_back(op);
 }
 
@@ -129,12 +133,16 @@ void	Channel::removeMember(User *user) {
 }
 
 void	Channel::addInvited(User *user) {
+	for (std::vector<User *>::iterator it = invited_.begin(); it != invited_.end(); it++) {
+		if (*it == user)
+			return ;
+	}
 	invited_.push_back(user);
 }
 
 void	Channel::removeInvited(User *user) {
 	for (std::vector<User *>::iterator it = invited_.begin(); it != invited_.end(); it++) {
-		if ((*it)->getNickname() == user->getNickname()) {
+		if (*it == user) {
 			invited_.erase(it);
 			return ;
 		}
