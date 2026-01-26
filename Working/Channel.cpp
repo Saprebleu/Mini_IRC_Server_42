@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/24 18:59:27 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/26 14:04:31 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -105,7 +105,7 @@ void	Channel::removeOperator(User *op) {
 	for (std::vector<User *>::iterator it = operators_.begin(); it != operators_.end(); it++) {
 		if (*it == op) {
 			operators_.erase(it);
-			return ; // TODO: check if possible to add twice the same oprator
+			return ;
 		}
 	}
 }

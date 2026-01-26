@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/25 15:35:59 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/26 13:36:24 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,7 +20,6 @@
 #include <asm-generic/socket.h>
 #include <ctime>
 #include <netinet/in.h>
-#include <stdexcept>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netdb.h>
@@ -36,7 +35,6 @@
 #include <csignal>
 
 #include <iostream>
-#include <sstream>
 
 volatile sig_atomic_t MiniIRCd::shutdown = 0;
 
@@ -224,9 +222,9 @@ void	MiniIRCd::disconnectUser(int fd) {
 	std::string reason = "Client Quit";
 	std::string	quitMsg = ":" + user->getHostMask() + " QUIT :" + reason;
 
+	user->bufferMessage(this, quitMsg);
 
 	std::list<unsigned int> joined_chans = user->getJoinedChannels();
-
 	for (std::list<unsigned int>::iterator it = joined_chans.begin(); it != joined_chans.end(); it++) {
 		unsigned int chan_id = *it;
 		Channel *channel = getChannelById(chan_id);
@@ -245,11 +243,10 @@ void	MiniIRCd::disconnectUser(int fd) {
 		}
 	}
 
-	user->bufferMessage(this, quitMsg);
-
 	if (operators_.find(fd) != operators_.end())
 		operators_.erase(fd);
 
+	user->bufferMessage(this, "ERROR :Closing Link: (Remote host closed connection)");
 	user->sendMessages(this);
 
 	for (std::vector<struct pollfd>::iterator it = pollfds_.begin(); it != pollfds_.end(); it++) {
@@ -297,7 +294,7 @@ void	MiniIRCd::readUser(int fd) {
 	if (users_[fd]->isAuth()) {
 		std::cout << users_[fd]->getNickname() << ": " << msg << "\n";
 	} else
-	std::cout << "[" << fd << "]: " << msg << "\n";
+		std::cout << "[" << fd << "]: " << msg << "\n";
 
 	for (std::vector<std::string>::iterator it = lines.begin(); it != lines.end(); it++) {
 		if (!handle_command(fd, *it))

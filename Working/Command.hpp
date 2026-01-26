@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/24 19:20:46 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/25 18:13:55 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,12 +17,14 @@
 
 // ##############		MACROS		############## //
 // Helpers
+#define MAX_CHANNELS_PER_USER 5
 #define GET_NICK(u) ((u)->getNickname().empty() ? "*" : (u)->getNickname())
 
 // Errors
 #define ERR_NOSUCHNICK(srv, usr, nick) (usr->bufferMessage(srv, ":miniircd 401 " + GET_NICK(usr) + " " + nick + " :No such nick/channel"))
 #define ERR_NOSUCHCHANNEL(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 403 " + GET_NICK(usr) + " " + chan + ":No such channel"))
 #define ERR_CANNOTSENDTOCHAN(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 404 " + GET_NICK(usr) + " " + chan + " :Cannot send to channel"))
+#define ERR_TOOMANYCHANNELS(srv, usr) (usr->bufferMessage(srv, ":miniircd 405 " + GET_NICK(usr) + " :You have joined too many channels"))
 #define ERR_NORECIPIENT(srv, usr) (usr->bufferMessage(srv, ":miniircd 411 " + GET_NICK(usr) + " :No recipient given (PRIVMSG)"))
 #define ERR_NOTEXTTOSEND(srv, usr) (usr->bufferMessage(srv, ":miniircd 412 " + GET_NICK(usr) + " :No text to send"))
 #define ERR_NOCMD(srv, usr, cmd) (usr->bufferMessage(srv, ":miniircd 421 " + GET_NICK(usr) + " " + cmd + " :Unknown command"))
