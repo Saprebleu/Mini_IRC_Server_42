@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 15:30:19 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/24 18:24:05 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 13:46:40 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,6 +31,7 @@ public:
 	std::string			getTopic(void) const;
 	std::string			getName(void) const;
 	std::string			getPassword(void) const;
+	std::string			getCreationTime(void) const;
 	std::string			getNames(void);
 
 	void				setInviteMode(bool invite_mode);
@@ -64,6 +65,7 @@ private:
 	std::string			topic_;
 	std::string			name_;
 	std::string			password_;
+	std::string			creation_time_;
 	std::list<User *>	members_;
 	std::vector<User *>	operators_;
 	std::vector<User *>	invited_;

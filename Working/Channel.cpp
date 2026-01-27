@@ -6,13 +6,15 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/26 14:32:17 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 13:49:23 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Channel.hpp"
 #include "MiniIRCd.hpp"
+#include <ctime>
 #include <iostream>
+#include <sstream>
 
 Channel::Channel(void) {}
 
@@ -24,6 +26,9 @@ Channel::Channel(unsigned int id, std::string name) {
 	password_ = "";
 	topic_ = "";
 	user_limit_ = -1;
+	std::ostringstream	oss;
+	oss << std::time(NULL);
+	creation_time_ = oss.str();
 }
 
 bool	Channel::isInviteMode(void) const {
@@ -60,6 +65,10 @@ std::string	Channel::getName(void) const {
 
 std::string	Channel::getPassword(void) const {
 	return password_;
+}
+
+std::string	Channel::getCreationTime(void) const {
+	return creation_time_;
 }
 
 std::string	Channel::getNames(void) {

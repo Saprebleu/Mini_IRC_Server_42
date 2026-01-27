@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/26 14:19:44 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 16:13:37 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,6 +16,8 @@
 #include "User.hpp"
 #include "Utils.hpp"
 #include <cstdlib>
+#include <iostream>
+#include <sstream>
 
 bool	Command::handle_ping(MiniIRCd *server, User *user, const IRCMessage msg) {
 	std::string	token;
@@ -180,7 +182,6 @@ bool	Command::handle_join(MiniIRCd *server, User *user, const IRCMessage msg) {
 	return true;
 }
 
-#include <iostream>
 // If the user types "/part " without a word starting whith "#"
 // IRSSI considers that the user wants to quit the actual channel
 // So "/part channel reason" -> "channel reason" will be considered
@@ -237,7 +238,7 @@ bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg)
 	if (text.length() > 510) // 512
 		return true;
 
-	if (target[0] == '#') {
+	if (target[0] == '#' || target[0] == '&') {
 		Channel	*chan = server->getChannelByName(target);
 		if (!chan || !chan->isMember(user)) {
 			ERR_CANNOTSENDTOCHAN(server, user, target);
@@ -313,7 +314,7 @@ bool	Command::handle_who(MiniIRCd *server, User *user, const IRCMessage msg)
 		return false;
 	std::string	mask = msg.params[0];
 
-	if (mask[0] == '#') {
+	if (mask[0] == '#' || mask[0] == '&') {
 		Channel	*chan = server->getChannelByName(mask);
 		if (!chan) {
 			ERR_NOSUCHCHANNEL(server, user, mask);
@@ -369,14 +370,16 @@ bool	Command::handle_oper(MiniIRCd *server, User *user, const IRCMessage msg) {
 bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 	if (msg.params.empty())
 		return false;
+
 	std::string	target = msg.params[0];
 
-	if (target[0] == '#') {
+	if (target[0] == '#' || target[0] == '&') {
 		Channel	*chan = server->getChannelByName(target);
 		if (!chan) {
 			ERR_NOSUCHCHANNEL(server, user, target);
 			return false;
 		}
+
 		if (!chan->isMember(user)) {
 			ERR_NOTONCHANNEL(server, user, target);
 			return false;
@@ -384,15 +387,26 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 		if (msg.params.size() == 1) {
 			std::string	modes = "+";
+			std::string	modeArgs = "";
+
 			if (chan->isInviteMode())
 				modes += "i";
 			if (chan->isTopicMode())
 				modes += "t";
-			if (!chan->getPassword().empty())
+			if (!chan->getPassword().empty()) {
 				modes += "k";
-			if (chan->getUserLimit() > 0)
+				modeArgs += chan->getPassword() + " ";
+			}
+
+			int	limit = chan->getUserLimit();
+			if (limit > 0) {
 				modes += "l";
+				std::ostringstream	oss;
+				oss << limit;
+				modeArgs += oss.str() + " ";
+			}
 			RPL_CHANNELMODEIS(server, user, target, modes);
+			RPL_CREATIONTIME(server, user, target, chan->getCreationTime());
 			return true;
 		}
 
@@ -403,66 +417,141 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 		std::string	modesStr = msg.params[1];
 		std::vector<std::string>	args(msg.params.begin() + 2, msg.params.end());
-		bool	adding = true;
-		std::string	appliedModes;
-		std::vector<std::string>	appliedArgs;
+
+		if (modesStr == "b")
+			return true;
+
 		size_t	argIdx = 0;
+		bool	adding = true;
+
+		std::string	plus_modes;
+		std::string	plus_args;
+		std::string	minus_modes;
+		std::string	minus_args;
 
 		for (size_t i = 0; i < modesStr.size(); i++) {
 			char c = modesStr[i];
+
 			if (c == '+') {
 				adding = true;
-				appliedModes += "+";
 			} else if (c == '-') {
 				adding = false;
-				appliedModes += "-";
 			} else {
-				appliedModes += c;
 				switch (c) {
-					case 'i': chan->setInviteMode(adding); break;
-					case 't': chan->setTopicMode(adding); break;
-					case 'o':
+					case 'i': 
+						chan->setInviteMode(adding);
+						if (adding) plus_modes += "i"; else minus_modes += "i";
+						break;
+					case 't': 
+						chan->setTopicMode(adding);
+						if (adding) plus_modes += "t"; else minus_modes += "t";
+						break;
+					case 'o': 
 						if (argIdx < args.size()) {
-							User	*target = server->getUserByNickname(args[argIdx++]);
-							if (target) {
-								if (adding)
-									chan->addOperator(target);
-								else
-									chan->removeOperator(target);
-								appliedArgs.push_back(args[argIdx - 1]);
+							std::string	targetNick = args[argIdx++];
+							User	*targetUser = server->getUserByNickname(targetNick);
+
+							if (targetUser && chan->isMember(targetUser)) {
+								bool	isInvited = chan->isInvited(targetUser);
+
+								if (adding && !isInvited) {
+									chan->addOperator(targetUser);
+									plus_modes += "o";
+									plus_args += targetNick + " ";
+								} else if (!adding) {
+									chan->removeOperator(targetUser);
+									minus_modes += "o";
+									minus_args += targetNick + " ";
+								}
 							}
 						}
 						break;
-					case 'k':
+					case 'k': 
 						if (adding) {
 							if (argIdx < args.size()) {
-								chan->setPassword(args[argIdx++]);
-								appliedArgs.push_back(args[argIdx - 1]);
+								std::string	newKey = args[argIdx++];
+								chan->setPassword(newKey);
+								plus_modes += "k";
+								plus_args += newKey + " ";
 							}
-						} else
-						chan->setPassword("");
+						} else {
+							chan->setPassword("");
+							minus_modes += "k";
+						}
 						break;
-					case 'l':
+					case 'l': 
 						if (adding) {
 							if (argIdx < args.size()) {
-								chan->setUserLimit(std::atoi(args[argIdx++].c_str()));
-								appliedArgs.push_back(args[argIdx - 1]);
+								int	limit = std::atoi(args[argIdx++].c_str());
+								if (limit != 0) {
+									chan->setUserLimit(limit);
+									plus_modes += "l";
+									plus_args += args[argIdx - 1] + " ";
+								}
 							}
-						} else
-						chan->setUserLimit(-1);
+						} else {
+							chan->setUserLimit(-1);
+							minus_modes += "l";
+						}
+						break;
+					case 'b': 
 						break;
 					default: ERR_UNKNOWNMODE(server, user, std::string(1, c)); break;
 				}
 			}
 		}
 
-		std::string	broadcastMsg = ":" + user->getHostMask() + " MODE " + target + " " + appliedModes;
-		for (size_t i = 0; i < appliedArgs.size(); i++)
-			broadcastMsg += " " + appliedArgs[i];
-		chan->broadcast(server, NULL, broadcastMsg);
-	} else  {
-		user->setInvisible(true);
+		if (!plus_modes.empty() || !minus_modes.empty()) {
+			std::ostringstream	oss;
+			oss << ":" << user->getHostMask() << " MODE " << target;
+
+			if (!plus_modes.empty())
+				oss << " +" << plus_modes << " " << plus_args;
+			if (!minus_modes.empty())
+				oss << " -" << minus_modes << " " << minus_args;
+
+			std::string	broadcastMsg = oss.str();
+			size_t	end = broadcastMsg.find_last_not_of(" ");
+			if (end != std::string::npos)
+				broadcastMsg = broadcastMsg.substr(0, end + 1);
+			chan->broadcast(server, NULL, broadcastMsg);
+		}
+	} else {
+		User	*targetUser = server->getUserByNickname(target);
+		if (!targetUser) {
+			ERR_NOSUCHNICK(server, user, target);
+			return false;
+		}
+
+		if (targetUser != user) {
+			ERR_USERDONTMATCH(server, user);
+			return false;
+		}
+
+		if (msg.params.size() < 2)
+			return true;
+
+		std::string	modesStr = msg.params[1];
+		bool	adding = true;
+
+		for (size_t i = 0; i < modesStr.size(); i++) {
+			char	c = modesStr[i];
+
+			if (c == '+')
+				adding = true;
+			else if (c == '-')
+				adding = false;
+			else if (c == 'i') {
+				if (adding)
+					user->setInvisible(true);
+				else
+					user->setInvisible(false);
+
+				user->bufferMessage(server, ":miniircd MODE " + user->getNickname() + " :" + std::string(adding ? "+i" : "-i"));
+			}
+		}
 	}
+
 	return true;
 }
 

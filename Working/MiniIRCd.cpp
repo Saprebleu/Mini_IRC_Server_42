@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/26 13:36:24 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 17:05:51 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -269,7 +269,7 @@ void	MiniIRCd::disconnectUser(int fd) {
 		std::cout << nickname << " disconnected\n";
 }
 
-void	MiniIRCd::readUser(int fd) {
+bool	MiniIRCd::readUser(int fd) {
 	char	buf[1024];
 	int		bytes_read = 0;
 	std::string msg;
@@ -286,7 +286,7 @@ void	MiniIRCd::readUser(int fd) {
 
 	if (bytes_read <= 0) {
 		disconnectUser(fd);
-		return ;
+		return false;
 	}
 
 	std::vector<std::string>	lines = split(msg, '\n');
@@ -300,6 +300,7 @@ void	MiniIRCd::readUser(int fd) {
 		if (!handle_command(fd, *it))
 			break;
 	}
+	return true;
 }
 
 void	MiniIRCd::setCreatedTime(void) {
@@ -317,22 +318,27 @@ void MiniIRCd::run() {
 		int	ret = poll(pollfds_.data(), pollfds_.size(), -1);
 		if (ret == -1 && !shutdown)
 			throw PollErrorException();
-		for (size_t i = 0; !shutdown && i < pollfds_.size(); i++) {
-			if (pollfds_[i].revents & (POLLHUP | POLLERR | POLLNVAL)) {
-				if (pollfds_[i].fd != server_socket_)
-					disconnectUser(pollfds_[i].fd);
+
+		for (size_t i = pollfds_.size(); !shutdown && i > 0; i--) {
+			size_t	index = i - 1;
+			if (pollfds_[index].revents & (POLLHUP | POLLERR | POLLNVAL)) {
+				if (pollfds_[index].fd != server_socket_)
+					disconnectUser(pollfds_[index].fd);
 				continue;
 			}
 
-			if (pollfds_[i].revents & POLLIN) {
-				if (pollfds_[i].fd == server_socket_)
+			if (pollfds_[index].revents & POLLIN) {
+				if (pollfds_[index].fd == server_socket_)
 					newUser();
-				else
-					readUser(pollfds_[i].fd);
+				else if (!readUser(pollfds_[index].fd))
+					continue;
 			}
 
-			if (pollfds_[i].revents & POLLOUT) {
-				User	*u = getUserByFd(pollfds_[i].fd);
+			if (index >= pollfds_.size())
+				continue;
+
+			if (pollfds_[index].revents & POLLOUT) {
+				User	*u = getUserByFd(pollfds_[index].fd);
 				if (u)
 					u->sendMessages(this);
 			}

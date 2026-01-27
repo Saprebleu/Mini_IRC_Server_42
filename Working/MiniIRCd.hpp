@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/24 18:26:26 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 17:04:18 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -70,7 +70,7 @@ private:
 	std::set<int>				operators_;
 
 	void	newUser(void);
-	void	readUser(int fd);
+	bool	readUser(int fd);
 
 	void	setCreatedTime(void);
 

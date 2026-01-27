@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/25 18:13:55 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/27 13:41:25 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -47,6 +47,7 @@
 #define ERR_NOPRIVILEGES(srv, usr) (usr->bufferMessage(srv, ":miniircd 481 " + GET_NICK(usr) + " :Permission denied - You're not an IRC operator"))
 #define ERR_CHANOPRIVSNEEDED(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 482 " + GET_NICK(usr) + " " + chan + " :You're not channnel operator"))
 #define ERR_CANTKILLOTHEROP(srv, usr) (usr->bufferMessage(srv, ":miniircd 483 " + GET_NICK(usr) + " :You cant kill yourself or another operator!"))
+#define ERR_USERDONTMATCH(srv, usr) (usr->bufferMessage(srv, ":miniircd 502 " + GET_NICK(usr) + " :Cannot change mode for other users"))
 
 // Replies
 #define RPL_WELCOME(srv, usr) (usr->bufferMessage(srv, ":miniircd 001 " + GET_NICK(usr) + " :Welcome to miniircd, made by Jeanne, Dean and Raphaël"))
@@ -58,6 +59,7 @@
 #define RPL_ENDOFWHO(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 315 " + GET_NICK(usr) + " " + chan + " :End of WHO list"))
 #define RPL_ENDOFWHOIS(srv, requester, target) (requester->bufferMessage(srv, ":miniircd 318 " + GET_NICK(requester) + " " + target + " :End of /WHOIS list"))
 #define RPL_CHANNELMODEIS(srv, usr, chan, modes) (usr->bufferMessage(srv, ":miniircd 324 " + GET_NICK(usr) + " " + chan + " " + modes))
+#define RPL_CREATIONTIME(srv, usr, chan, time) (usr->bufferMessage(srv, ":miniircd 329 " + GET_NICK(usr) + " " + chan + " " + time))
 #define RPL_NOTOPIC(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 331 " + GET_NICK(usr) + " " + chan + " :"))
 #define RPL_TOPIC(srv, usr, chan, topic) (usr->bufferMessage(srv, ":miniircd 332 " + GET_NICK(usr) + " " + chan + " :" + topic))
 #define RPL_INVITING(srv, usr, nick, chan) (usr->bufferMessage(srv, ":miniircd 341 " + GET_NICK(usr) + " " + nick + " " + chan))
