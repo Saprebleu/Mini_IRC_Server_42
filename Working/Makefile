@@ -19,7 +19,9 @@ SRC = main.cpp \
 	  MiniIRCd.cpp \
 	  IRCParser.cpp \
 	  Channel.cpp \
-	  User.cpp
+	  Command.cpp \
+	  User.cpp \
+	  Utils.cpp
 
 OBJS_DIR = .objs/
 OBJ = $(SRC:.cpp=.o)
