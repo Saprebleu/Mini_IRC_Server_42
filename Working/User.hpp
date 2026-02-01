@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:12 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/23 16:53:18 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/29 10:09:05 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,6 +16,8 @@
 #include <list>
 
 class MiniIRCd;
+
+#define MAX_NICKLEN 10
 
 class User {
 public :

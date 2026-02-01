@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/27 17:04:18 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/29 12:11:21 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,7 +23,7 @@
 
 class MiniIRCd {
 public:
-	static volatile sig_atomic_t shutdown;
+	static volatile bool	shutdown;
 
 	MiniIRCd(void);
 	MiniIRCd(const std::string& port, const std::string& password = " ");

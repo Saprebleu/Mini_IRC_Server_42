@@ -6,12 +6,13 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/15 14:00:06 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/24 16:04:16 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/29 11:48:29 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Utils.hpp"
 #include <cctype>
+#include <iostream>
 #include <sstream>
 
 std::vector<std::string>	split(std::string str, char delim) {
@@ -36,13 +37,11 @@ std::string	toString(int n) {
 bool	isValidChannelName(const std::string &name) {
 	if (name.empty() || name.size() > 50)
 		return false;
-	if (name[0] != '#' && name[0] != '&')
+	if (name[0] != '#')
 		return false;
 	for (size_t i = 1; i < name.size(); i++) {
 		char	c = name[i];
-		if (c == ' ' || c == 7 || c == ',')
-			return false;
-		if (std::iscntrl(c))
+		if (!std::isprint(c) || c == ' ' || c == ',')
 			return false;
 	}
 	return true;

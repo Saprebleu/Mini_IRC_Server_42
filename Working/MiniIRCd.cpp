@@ -6,7 +6,7 @@
 /*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/27 17:05:51 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/30 11:07:58 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,11 +36,11 @@
 
 #include <iostream>
 
-volatile sig_atomic_t MiniIRCd::shutdown = 0;
+volatile bool	MiniIRCd::shutdown = false;
 
-static void signal_handler(int signum) {
+static void	signal_handler(int signum) {
 	(void)signum;
-	MiniIRCd::shutdown = 1;
+	MiniIRCd::shutdown = true;
 }
 
 MiniIRCd::MiniIRCd(const std::string& port, const std::string& password) : oper_password_("operpass"),
@@ -246,7 +246,6 @@ void	MiniIRCd::disconnectUser(int fd) {
 	if (operators_.find(fd) != operators_.end())
 		operators_.erase(fd);
 
-	user->bufferMessage(this, "ERROR :Closing Link: (Remote host closed connection)");
 	user->sendMessages(this);
 
 	for (std::vector<struct pollfd>::iterator it = pollfds_.begin(); it != pollfds_.end(); it++) {
@@ -292,9 +291,9 @@ bool	MiniIRCd::readUser(int fd) {
 	std::vector<std::string>	lines = split(msg, '\n');
 
 	if (users_[fd]->isAuth()) {
-		std::cout << users_[fd]->getNickname() << ": " << msg << "\n";
+		std::cout << users_[fd]->getNickname() << "<- " << msg << "\n";
 	} else
-		std::cout << "[" << fd << "]: " << msg << "\n";
+		std::cout << "[" << fd << "]<- " << msg << "\n";
 
 	for (std::vector<std::string>::iterator it = lines.begin(); it != lines.end(); it++) {
 		if (!handle_command(fd, *it))
@@ -353,40 +352,19 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 	} else if (cmd.command == "CAP") {
 		Command::handle_cap(this, users_[fd], cmd);
 	} else if (cmd.command == "PASS") {
-		if (!Command::handle_pass(this, users_[fd], cmd))
+		if (!Command::handle_pass(this, users_[fd], cmd)) {
+			disconnectUser(fd);
 			return false;
+		}
 	} else if (cmd.command == "NICK") {
-		// Test in case of wrong PSWD -> the user has quit
-		// but IRSSI tries to register with /nick and /user
-		// Also, the client retries several /nick commands
-		// even after registration, so :
-
-		// this->usr_it_ = this->users_.find(fd);
-		// if (this->usr_it_ != this->users_.end()
-		// 	&& !this->usr_it_->second.registered)
 		if (!Command::handle_nick(this, users_[fd], cmd))
 			return false;
-		// else
-		//  	break ;
 	} else if (cmd.command == "USER") {
-		// Test in case of wrong PSWD -> the user has quit
-		// but IRSSI tries to register with /nick and /user anyway,
-		// so those verifications help 
-
-		// this->usr_it_ = this->users_.find(fd);
-		// if (this->usr_it_ == this->users_.end()
-		// 	&& !this->usr_it_->second.registered)
 		if (!Command::handle_user(this, users_[fd], cmd))
 			return false;
-		// else
-		//  	break;
 	} else if (cmd.command == "OPER") {
 		return (Command::handle_oper(this, users_[fd], cmd));
 	} else if (cmd.command == "JOIN") {
-		// /!\ Join should handle several channels with eventual pswds
-		// example : JOIN #channel,#channel2 pswd,pswd2(or nothing as pswd)
-		// https://modern.ircdocs.horse/#join-message 
-		// How to handle it inside IRCMessage?
 		return (Command::handle_join(this, users_[fd], cmd));
 	} else if (cmd.command == "PART") {
 		return (Command::handle_part(this, users_[fd], cmd));
@@ -397,15 +375,6 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 	} else if (cmd.command == "PRIVMSG") {
 		return (Command::handle_privmsg(this, users_[fd], cmd));
 	} else if (cmd.command == "MODE") {
-		// MODE can also be called on users 
-		// we should ignore it.
-		// ex : "MODE dan +i" = Setting the "invisible" user mode on dan.
-
-		// in handle_mode() params :
-		// I am using an instance of User instead of just his fd (fd).
-		// Beacause I will need client's fd to send him replies from the server(sendLine),
-		// and in each Channel, users are stored by their names : the Channel
-		// will need to print their names and send to other users, know who is invited...
 		return (Command::handle_mode(this, users_[fd], cmd));
 	} else if (cmd.command == "TOPIC") {
 		return (Command::handle_topic(this, users_[fd], cmd));
@@ -420,7 +389,7 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 		Command::handle_kill(this, users_[fd], cmd);
 		return true;
 	} else
-	ERR_NOCMD(this, users_[fd], cmd.command);
+		ERR_NOCMD(this, users_[fd], cmd.command);
 	return true;
 }
 

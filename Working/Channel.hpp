@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 15:30:19 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/27 13:46:40 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/01 13:02:12 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -29,6 +29,8 @@ public:
 	std::vector<User *>	getOperators(void) const;
 	std::list<User *>	getMembers(void) const;
 	std::string			getTopic(void) const;
+	std::string			getTopicTime(void) const;
+	std::string			getTopicCreator(void) const;
 	std::string			getName(void) const;
 	std::string			getPassword(void) const;
 	std::string			getCreationTime(void) const;
@@ -46,7 +48,7 @@ public:
 	void				addInvited(User *user);
 	void				removeInvited(User *user);
 	void				setUserLimit(int limit);
-	void				setTopic(std::string topic);
+	void				setTopic(std::string topic, std::string creator);
 
 	bool				isMember(User *user);
 	bool				isOperator(User *user);
@@ -63,6 +65,8 @@ private:
 	unsigned int		user_limit_; // l mode
 	int					id_;
 	std::string			topic_;
+	std::string			topic_time_;
+	std::string			topic_creator_;
 	std::string			name_;
 	std::string			password_;
 	std::string			creation_time_;

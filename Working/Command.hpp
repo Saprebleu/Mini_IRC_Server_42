@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/27 13:41:25 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/01 13:48:10 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -60,8 +60,9 @@
 #define RPL_ENDOFWHOIS(srv, requester, target) (requester->bufferMessage(srv, ":miniircd 318 " + GET_NICK(requester) + " " + target + " :End of /WHOIS list"))
 #define RPL_CHANNELMODEIS(srv, usr, chan, modes) (usr->bufferMessage(srv, ":miniircd 324 " + GET_NICK(usr) + " " + chan + " " + modes))
 #define RPL_CREATIONTIME(srv, usr, chan, time) (usr->bufferMessage(srv, ":miniircd 329 " + GET_NICK(usr) + " " + chan + " " + time))
-#define RPL_NOTOPIC(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 331 " + GET_NICK(usr) + " " + chan + " :"))
+#define RPL_NOTOPIC(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 331 " + GET_NICK(usr) + " " + chan + " :No topic is set"))
 #define RPL_TOPIC(srv, usr, chan, topic) (usr->bufferMessage(srv, ":miniircd 332 " + GET_NICK(usr) + " " + chan + " :" + topic))
+#define RPL_TOPICWHOTIME(srv, usr, chan, creator, time) (usr->bufferMessage(srv, ":miniircd 333 " + GET_NICK(usr) + " " + chan + " " + creator + " " + time))
 #define RPL_INVITING(srv, usr, nick, chan) (usr->bufferMessage(srv, ":miniircd 341 " + GET_NICK(usr) + " " + nick + " " + chan))
 #define RPL_NAMEREPLY(srv, usr, chan, names) (usr->bufferMessage(srv, ":miniircd 353 " + GET_NICK(usr) + " = " + chan + " :" + names))
 #define RPL_ENDOFNAMES(srv, usr, chan) (usr->bufferMessage(srv, ":miniircd 366 " + GET_NICK(usr) + " " + chan + " :End of /NAMES list"))

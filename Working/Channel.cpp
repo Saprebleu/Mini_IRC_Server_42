@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/27 13:49:23 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/01 13:03:05 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -57,6 +57,14 @@ std::list<User *>	Channel::getMembers(void) const {
 
 std::string	Channel::getTopic(void) const {
 	return topic_;
+}
+
+std::string	Channel::getTopicTime(void) const {
+	return topic_time_;
+}
+
+std::string	Channel::getTopicCreator(void) const {
+	return topic_creator_;
 }
 
 std::string	Channel::getName(void) const {
@@ -162,8 +170,12 @@ void	Channel::setUserLimit(int limit) {
 	user_limit_ = limit;
 }
 
-void	Channel::setTopic(std::string topic) {
+void	Channel::setTopic(std::string topic, std::string creator) {
 	topic_ = topic;
+	std::ostringstream	oss;
+	oss << std::time(NULL);
+	topic_time_ = oss.str();
+	topic_creator_ = creator;
 }
 
 bool	Channel::isMember(User *user) {

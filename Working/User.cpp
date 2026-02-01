@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 14:36:35 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/24 19:11:34 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/01/30 11:08:21 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -162,7 +162,9 @@ bool	User::sendMessages(MiniIRCd *server) {
 		return false;
 	}
 	if (nicknameSet_) {
-		std::cout << "Message sent to " << nickname_ << " : " << to_send_ << "\n";
+		std::cout << nickname_ << "-> " << to_send_.substr(0, sent_bytes) << "\n";
+	} else {
+		std::cout << "[" << fd_ << "]-> " << to_send_.substr(0, sent_bytes)  << "\n";
 	}
 
 	to_send_.erase(0, sent_bytes);
@@ -188,7 +190,7 @@ void	User::removeJoinedChannel(unsigned int channel) {
 }
 
 bool	User::isValidNickname(const std::string &nick) const {
-	if (nick.empty() || nick.size() > 10) return false;
+	if (nick.empty() || nick.size() > MAX_NICKLEN) return false;
 	if (!std::isalpha(nick[0])) return false;
 	for (size_t i = 0; i < nick.size(); ++i) {
 		char	c = nick[i];
@@ -200,7 +202,7 @@ bool	User::isValidNickname(const std::string &nick) const {
 }
 
 bool	User::isValidUsername(const std::string &username) const {
-	if (username.empty() || username.size() > 10) return false;
+	if (username.empty() || username.size() > MAX_NICKLEN) return false;
 	if (!std::isalpha(username[0])) return false;
 	for (size_t i = 0; i < username.size(); ++i) {
 		char	c = username[i];

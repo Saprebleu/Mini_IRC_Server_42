@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/01/27 16:13:37 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/01 13:43:07 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,6 +41,9 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 	std::string oldnick = user->getNickname();
 
+	if (newnick[0] == ':')
+		newnick = newnick.substr(1);
+
 	if (!user->isValidNickname(newnick)) {
 		ERR_ERRONEUSNICKNAME(server, user, newnick);
 		return true;
@@ -49,6 +52,11 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 	User	*existing = server->getUserByNickname(newnick);
 	if (existing != NULL && existing != user) {
 		ERR_NICKNAMEINUSE(server, user, newnick);
+		return true;
+	}
+
+	if (!server->getPassword().empty() && !user->isPasswordSet()) {
+		ERR_PASSWDMISMATCH_USER(server, user);
 		return true;
 	}
 
@@ -66,7 +74,7 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 	user->bufferMessage(server, nickMsg);
 
-	if (user->isNicknameSet() && !oldnick.empty()) {
+	if (!oldnick.empty()) {
 		std::vector<Channel *> channels = server->getChannels();
 		for (std::vector<Channel *>::iterator it = channels.begin(); it != channels.end(); it++) {
 			if ((*it)->isMember(user)) {
@@ -87,10 +95,11 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 bool	Command::handle_user(MiniIRCd *server, User *user, const IRCMessage msg) {
 	if (!server->getPassword().empty() && !user->isPasswordSet()) {
 		ERR_PASSWDMISMATCH_USER(server, user);
+		server->disconnectUser(user->getFd());
 		return false;
 	}
 
-	if (msg.params.size() < 3) {
+	if (msg.params[0].empty() || msg.trailing.empty()) {
 		ERR_NEEDMOREPARAMS(server, user, "USER");
 		return false;
 	}
@@ -172,10 +181,10 @@ bool	Command::handle_join(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 		chan->broadcast(server, NULL, ":" + user->getHostMask() + " JOIN :" + chanName);
 
-		if (chan->getTopic().empty())
-			RPL_NOTOPIC(server, user, chanName);
-		else
+		if (!chan->getTopic().empty()) {
 			RPL_TOPIC(server, user, chanName, chan->getTopic());
+			RPL_TOPICWHOTIME(server, user, chanName, chan->getTopicCreator(), chan->getTopicTime());
+		}
 		RPL_NAMEREPLY(server, user, chanName, chan->getNames());
 		RPL_ENDOFNAMES(server, user, chanName);
 	}
@@ -238,7 +247,7 @@ bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg)
 	if (text.length() > 510) // 512
 		return true;
 
-	if (target[0] == '#' || target[0] == '&') {
+	if (target[0] == '#') {
 		Channel	*chan = server->getChannelByName(target);
 		if (!chan || !chan->isMember(user)) {
 			ERR_CANNOTSENDTOCHAN(server, user, target);
@@ -314,7 +323,7 @@ bool	Command::handle_who(MiniIRCd *server, User *user, const IRCMessage msg)
 		return false;
 	std::string	mask = msg.params[0];
 
-	if (mask[0] == '#' || mask[0] == '&') {
+	if (mask[0] == '#') {
 		Channel	*chan = server->getChannelByName(mask);
 		if (!chan) {
 			ERR_NOSUCHCHANNEL(server, user, mask);
@@ -338,12 +347,12 @@ bool	Command::handle_pass(MiniIRCd *server, User *user, const IRCMessage msg) {
 		ERR_ALREADYREGISTERED(server, user);
 		return true;
 	}
-	if (msg.params.empty()) {
+	if (msg.params.empty() && !server->getPassword().empty()) {
 		ERR_NEEDMOREPARAMS(server, user, "PASS");
 		return false;
 	}
 
-	if (msg.params[0] == server->getPassword()) {
+	if (server->getPassword().empty() || msg.params[0] == server->getPassword()) {
 		user->setPasswordSet(true);
 		return true;
 	} else {
@@ -373,7 +382,8 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 	std::string	target = msg.params[0];
 
-	if (target[0] == '#' || target[0] == '&') {
+
+	if (target[0] == '#') {
 		Channel	*chan = server->getChannelByName(target);
 		if (!chan) {
 			ERR_NOSUCHCHANNEL(server, user, target);
@@ -410,16 +420,16 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 			return true;
 		}
 
-		if (!chan->isOperator(user)) {
-			ERR_CHANOPRIVSNEEDED(server, user, target);
-			return false;
-		}
-
 		std::string	modesStr = msg.params[1];
 		std::vector<std::string>	args(msg.params.begin() + 2, msg.params.end());
 
 		if (modesStr == "b")
 			return true;
+
+		if (!chan->isOperator(user)) {
+			ERR_CHANOPRIVSNEEDED(server, user, target);
+			return false;
+		}
 
 		size_t	argIdx = 0;
 		bool	adding = true;
@@ -440,11 +450,13 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 				switch (c) {
 					case 'i': 
 						chan->setInviteMode(adding);
-						if (adding) plus_modes += "i"; else minus_modes += "i";
+						if (adding && plus_modes.find("i") == std::string::npos) plus_modes += "i";
+						else if (minus_modes.find("i") == std::string::npos) minus_modes += "i";
 						break;
 					case 't': 
 						chan->setTopicMode(adding);
-						if (adding) plus_modes += "t"; else minus_modes += "t";
+						if (adding && plus_modes.find("t") == std::string::npos) plus_modes += "t";
+						else if (minus_modes.find("t") == std::string::npos) minus_modes += "t";
 						break;
 					case 'o': 
 						if (argIdx < args.size()) {
@@ -452,13 +464,11 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 							User	*targetUser = server->getUserByNickname(targetNick);
 
 							if (targetUser && chan->isMember(targetUser)) {
-								bool	isInvited = chan->isInvited(targetUser);
-
-								if (adding && !isInvited) {
+								if (adding && plus_modes.find("o") == std::string::npos) {
 									chan->addOperator(targetUser);
 									plus_modes += "o";
 									plus_args += targetNick + " ";
-								} else if (!adding) {
+								} else if (minus_modes.find("o") == std::string::npos) {
 									chan->removeOperator(targetUser);
 									minus_modes += "o";
 									minus_args += targetNick + " ";
@@ -467,20 +477,20 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 						}
 						break;
 					case 'k': 
-						if (adding) {
+						if (adding && plus_modes.find("k") == std::string::npos) {
 							if (argIdx < args.size()) {
 								std::string	newKey = args[argIdx++];
 								chan->setPassword(newKey);
 								plus_modes += "k";
 								plus_args += newKey + " ";
 							}
-						} else {
+						} else if (minus_modes.find("k") == std::string::npos) {
 							chan->setPassword("");
 							minus_modes += "k";
 						}
 						break;
 					case 'l': 
-						if (adding) {
+						if (adding && plus_modes.find("l") == std::string::npos) {
 							if (argIdx < args.size()) {
 								int	limit = std::atoi(args[argIdx++].c_str());
 								if (limit != 0) {
@@ -489,7 +499,7 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 									plus_args += args[argIdx - 1] + " ";
 								}
 							}
-						} else {
+						} else if (minus_modes.find("l") == std::string::npos) {
 							chan->setUserLimit(-1);
 							minus_modes += "l";
 						}
@@ -569,6 +579,10 @@ bool	Command::handle_kick(MiniIRCd *server, User *user, const IRCMessage msg) {
 		ERR_NOSUCHCHANNEL(server, user, chanName);
 		return false;
 	}
+	if (!chan->isMember(user)) {
+		ERR_NOTONCHANNEL(server, user, chanName);
+		return false;
+	}
 	if (!chan->isOperator(user)) {
 		ERR_CHANOPRIVSNEEDED(server, user, chanName);
 		return false;
@@ -587,8 +601,10 @@ bool	Command::handle_kick(MiniIRCd *server, User *user, const IRCMessage msg) {
 }
 
 bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
-	if (msg.params.empty())
+	if (msg.params.empty()) {
+		ERR_NEEDMOREPARAMS(server, user, "TOPIC");
 		return false;
+	}
 	std::string	chanName = msg.params[0];
 	Channel	*chan = server->getChannelByName(chanName);
 
@@ -602,11 +618,13 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 
 	// Get topic
-	if (msg.params.size() == 1 || (msg.params.size() == 2 && msg.params[1] == ":")) {
+	if (msg.trailing.empty()) {
 		if (chan->getTopic().empty())
 			RPL_NOTOPIC(server, user, chanName);
-		else
+		else {
 			RPL_TOPIC(server, user, chanName, chan->getTopic());
+			RPL_TOPICWHOTIME(server, user, chanName, chan->getTopicCreator(), chan->getTopicTime());
+		}
 		return true;
 	}
 
@@ -617,14 +635,16 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 
 	std::string	newTopic = msg.trailing;
-	chan->setTopic(newTopic);
+	chan->setTopic(newTopic, user->getHostMask());
 	chan->broadcast(server, NULL, ":" + user->getHostMask() + " TOPIC " + chanName + " :" + newTopic);
 	return true;
 }
 
 bool	Command::handle_invite(MiniIRCd *server, User *user, const IRCMessage msg) {
-	if (msg.params.size() < 2)
+	if (msg.params.size() < 2) {
+		ERR_NEEDMOREPARAMS(server, user, "INVITE");
 		return false;
+	}
 	std::string	targetNick = msg.params[0];
 	std::string	chanName = msg.params[1];
 	Channel	*chan = server->getChannelByName(chanName);
