@@ -3,7 +3,7 @@
 /*                                                        :::      ::::::::   */
 /*   MiniIRCd.cpp                                       :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
 /*   Updated: 2026/01/30 11:07:58 by rbaticle         ###   ########.fr       */
