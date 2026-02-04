@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   main.cpp                                           :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:52:54 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/29 11:58:59 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/04 16:24:01 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -28,7 +28,7 @@ int parseArgs(const std::string port, const std::string password)
 		if (!((ch >= ' ' && ch <= 'Z') || (ch >= 'a' && ch <= '~')))
 			return 3;
 	}
-	if (password.size() > 512)
+	if (password.empty() || password.size() > 505)
 		return 4;
 	return 0;
 }
@@ -39,7 +39,7 @@ int main(int argc, char** argv)
 	std::string password = "";
 
 	if (argc != 3) {
-		std::cerr << "Excpected input: port password\n";
+		std::cerr << "Excpected input: <port> <password>\n";
 		return 1;
 	}
 
@@ -57,7 +57,7 @@ int main(int argc, char** argv)
 				std::cerr << "Password not composed of letters/numbers/symbols\n";
 				break;
 			case 4 :
-				std::cerr << "Password too long, 512 chars max\n";
+				std::cerr << "Password too long (505 chars max), or empty\n";
 				break;
 			default :
 				std::cerr << "Unknown error\n";
