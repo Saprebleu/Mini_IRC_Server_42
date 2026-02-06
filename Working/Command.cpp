@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/06 16:30:05 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/06 16:45:32 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -28,7 +28,7 @@ bool	Command::handle_ping(MiniIRCd *server, User *user, const IRCMessage msg) {
 		token = msg.params[0];
 	else
 		return false;
-	user->bufferMessage(server, ":miniircd PONG miniircd :" + msg.params[0]);
+	user->bufferMessage(server, ":MiniIRCd PONG MiniIRCd :" + msg.params[0]);
 	return true;
 }
 
@@ -304,7 +304,7 @@ void	Command::handle_kill(MiniIRCd *server, User *user, const IRCMessage msg) {
 		return ;
 	}
 
-	target->bufferMessage(server, ":miniircd ERROR :You have been killed by " + user->getNickname());
+	target->bufferMessage(server, ":MiniIRCd ERROR :You have been killed by " + user->getNickname());
 	server->disconnectUser(target->getFd());
 }
 
@@ -313,7 +313,7 @@ void	Command::handle_cap(MiniIRCd *server, User *user, const IRCMessage msg) {
 		return;
 	std::string	sub = msg.params[0];
 	if (sub == "LS")
-		user->bufferMessage(server, ":miniircd CAP * LS :");
+		user->bufferMessage(server, ":MiniIRCd CAP * LS :");
 	else if (sub == "END") {
 
 	} else {
@@ -336,7 +336,7 @@ bool	Command::handle_who(MiniIRCd *server, User *user, const IRCMessage msg)
 		for (std::list<User *>::iterator it = members.begin(); it != members.end(); it++) {
 			User	*u = *it;
 			std::string	flags = chan->isOperator(u) ? "@" : (u->isInvisible() ? "" : "");
-			std::string	reply = ":MiniIRCd 352 " + GET_NICK(user) + " " + mask + " ~" + u->getUsername() + " localhost miniircd " + u->getNickname() + " H :0 " + u->getUsername();
+			std::string	reply = ":MiniIRCd 352 " + GET_NICK(user) + " " + mask + " ~" + u->getUsername() + " localhost MiniIRCd " + u->getNickname() + " H :0 " + u->getUsername();
 			user->bufferMessage(server, reply);
 		}
 		RPL_ENDOFWHO(server, user, mask);
@@ -565,7 +565,7 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 				else
 					user->setInvisible(false);
 
-				user->bufferMessage(server, ":miniircd MODE " + user->getNickname() + " :" + std::string(adding ? "+i" : "-i"));
+				user->bufferMessage(server, ":MiniIRCd MODE " + user->getNickname() + " :" + std::string(adding ? "+i" : "-i"));
 			}
 		}
 	}
