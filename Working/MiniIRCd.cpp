@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/30 11:07:58 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/06 16:35:10 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -385,7 +385,7 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 	} else if (cmd.command == "QUIT") {
 		Command::handle_quit(this, users_[fd], cmd);
 		return false;
-	} else if (cmd.command == "KILL") {
+	} else if (cmd.command == "kill") {
 		Command::handle_kill(this, users_[fd], cmd);
 		return true;
 	} else

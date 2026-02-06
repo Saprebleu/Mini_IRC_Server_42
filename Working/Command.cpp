@@ -6,7 +6,7 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/01 13:43:07 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/06 16:30:05 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -285,7 +285,7 @@ void	Command::handle_kill(MiniIRCd *server, User *user, const IRCMessage msg) {
 		ERR_NOPRIVILEGES(server, user);
 		return ;
 	}
-	if (msg.params.size() < 2) {
+	if (msg.params.size() < 1) {
 		ERR_NEEDMOREPARAMS(server, user, "KILL");
 		return ;
 	}
