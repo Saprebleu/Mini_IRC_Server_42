@@ -3,7 +3,7 @@
 /*                                                        :::      ::::::::   */
 /*   Command.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
 /*   Updated: 2026/02/06 16:30:05 by rbaticle         ###   ########.fr       */
@@ -93,6 +93,8 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 	return true;
 }
 bool	Command::handle_user(MiniIRCd *server, User *user, const IRCMessage msg) {
+	if (user->getNickname().empty())
+		return false; 
 	if (!server->getPassword().empty() && !user->isPasswordSet()) {
 		ERR_PASSWDMISMATCH_USER(server, user);
 		server->disconnectUser(user->getFd());
@@ -201,7 +203,7 @@ bool	Command::handle_part(MiniIRCd *server, User *user, const IRCMessage msg) {
 		return false;
 	}
 	std::vector<std::string> channels = split(msg.params[0], ',');
-	std::string reason = msg.trailing;
+	std::string reason = msg.trailing.empty()? "for no apparent reason..." : msg.trailing;
 
 	for (size_t i = 0; i < channels.size(); ++i) {
 		std::string name = channels[i];
@@ -249,7 +251,7 @@ bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg)
 
 	if (target[0] == '#') {
 		Channel	*chan = server->getChannelByName(target);
-		if (!chan || !chan->isMember(user)) {
+		if (!chan) {
 			ERR_CANNOTSENDTOCHAN(server, user, target);
 			return false;
 		}
@@ -266,7 +268,7 @@ bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg)
 }
 
 void Command::handle_quit(MiniIRCd *server, User *user, const IRCMessage msg) {
-	std::string	reason = msg.trailing.empty() ? "Client Quit" : msg.trailing;
+	std::string reason = msg.trailing.empty() ? "leaving" : msg.trailing;
 	std::string	quitMsg = ":" + user->getHostMask() + " Quit :" + reason;
 
 	std::vector<Channel *>	chans = server->getChannels();
@@ -277,6 +279,7 @@ void Command::handle_quit(MiniIRCd *server, User *user, const IRCMessage msg) {
 			if ((*it)->getMembers().empty() && (*it)->getOperators().empty())
 				server->deleteChannel(*it);
 		}
+		user->removeJoinedChannel((*it)->getId());
 	}
 }
 
@@ -333,7 +336,7 @@ bool	Command::handle_who(MiniIRCd *server, User *user, const IRCMessage msg)
 		for (std::list<User *>::iterator it = members.begin(); it != members.end(); it++) {
 			User	*u = *it;
 			std::string	flags = chan->isOperator(u) ? "@" : (u->isInvisible() ? "" : "");
-			std::string	reply = ":miniircd 352 " + GET_NICK(user) + " " + mask + " ~" + u->getUsername() + " localhost miniircd " + u->getNickname() + " H :0 " + u->getUsername();
+			std::string	reply = ":MiniIRCd 352 " + GET_NICK(user) + " " + mask + " ~" + u->getUsername() + " localhost miniircd " + u->getNickname() + " H :0 " + u->getUsername();
 			user->bufferMessage(server, reply);
 		}
 		RPL_ENDOFWHO(server, user, mask);
@@ -390,11 +393,6 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 			return false;
 		}
 
-		if (!chan->isMember(user)) {
-			ERR_NOTONCHANNEL(server, user, target);
-			return false;
-		}
-
 		if (msg.params.size() == 1) {
 			std::string	modes = "+";
 			std::string	modeArgs = "";
@@ -405,7 +403,8 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 				modes += "t";
 			if (!chan->getPassword().empty()) {
 				modes += "k";
-				modeArgs += chan->getPassword() + " ";
+				if (chan->isMember(user))
+					modeArgs += chan->getPassword() + " ";
 			}
 
 			int	limit = chan->getUserLimit();
@@ -413,11 +412,20 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 				modes += "l";
 				std::ostringstream	oss;
 				oss << limit;
-				modeArgs += oss.str() + " ";
+				if (chan->isMember(user))
+					modeArgs += oss.str();
 			}
+			if (!modeArgs.empty())
+				modes += " " + modeArgs;
+ 
 			RPL_CHANNELMODEIS(server, user, target, modes);
 			RPL_CREATIONTIME(server, user, target, chan->getCreationTime());
 			return true;
+		}
+
+		if (!chan->isMember(user)) {
+			ERR_NOTONCHANNEL(server, user, target);
+			return false;
 		}
 
 		std::string	modesStr = msg.params[1];
@@ -572,7 +580,7 @@ bool	Command::handle_kick(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 	std::string	chanName = msg.params[0];
 	std::string	targetNick = msg.params[1];
-	std::string	reason = msg.trailing;
+	std::string	reason = msg.trailing.empty() ? "for no apparent reason..." : msg.trailing;
 
 	Channel	*chan = server->getChannelByName(chanName);
 	if (!chan) {
@@ -612,10 +620,6 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 		ERR_NOSUCHCHANNEL(server, user, chanName);
 		return false;
 	}
-	if (!chan->isMember(user)) {
-		ERR_NOTONCHANNEL(server, user, chanName);
-		return false;
-	}
 
 	// Get topic
 	if (msg.trailing.empty()) {
@@ -629,6 +633,11 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 
 	// Set topic
+	if (!chan->isTopicMode() && !chan->isMember(user)) {
+		ERR_NOTONCHANNEL(server, user, chanName);
+		return false;
+	}
+	
 	if (chan->isTopicMode() && !chan->isOperator(user)) {
 		ERR_CHANOPRIVSNEEDED(server, user, chanName);
 		return false;
