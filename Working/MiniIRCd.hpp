@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/29 12:11:21 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/07 15:19:36 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -49,7 +49,7 @@ public:
 	void						monitorWriteEvent(int fd, bool enable);
 
 	void						run(); // Run loop throw exception on error
-	void						disconnectUser(int fd);
+	void						disconnectUser(int fd, const std::string& reason = std::string("leaving"));
 	void						deleteChannel(Channel *channel);
 
 	~MiniIRCd();

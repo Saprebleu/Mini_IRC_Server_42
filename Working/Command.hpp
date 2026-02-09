@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/04 16:46:26 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/09 18:42:54 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,9 +22,10 @@
 
 // Errors
 #define ERR_NOSUCHNICK(srv, usr, nick) (usr->bufferMessage(srv, ":MiniIRCd 401 " + GET_NICK(usr) + " " + nick + " :No such nick/channel"))
+#define ERR_NOSUCHSERVER(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 402 " + GET_NICK(usr) + " :No such server"))
 #define ERR_NOSUCHCHANNEL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 403 " + GET_NICK(usr) + " " + chan + " :No such channel"))
 #define ERR_CANNOTSENDTOCHAN(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 404 " + GET_NICK(usr) + " " + chan + " :Cannot send to channel"))
-#define ERR_TOOMANYCHANNELS(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 405 " + GET_NICK(usr) + " :You have joined too many channels"))
+#define ERR_TOOMANYCHANNELS(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 405 " + GET_NICK(usr) + chan + " :You have joined too many channels"))
 #define ERR_NORECIPIENT(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 411 " + GET_NICK(usr) + " :No recipient given (PRIVMSG)"))
 #define ERR_NOTEXTTOSEND(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 412 " + GET_NICK(usr) + " :No text to send"))
 #define ERR_NOCMD(srv, usr, cmd) (usr->bufferMessage(srv, ":MiniIRCd 421 " + GET_NICK(usr) + " " + cmd + " :Unknown command"))

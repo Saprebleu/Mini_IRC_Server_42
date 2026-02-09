@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/06 16:35:10 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/09 19:09:38 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -214,14 +214,13 @@ void	MiniIRCd::newUser(void) {
 	std::cout << "New connection on 127.0.0.1\n";
 }
 
-void	MiniIRCd::disconnectUser(int fd) {
+// Default reason is set in the MiniIRCd header file
+void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 	User	*user = users_[fd];
 	if (user == NULL)
 		return;
 
-	std::string reason = "Client Quit";
 	std::string	quitMsg = ":" + user->getHostMask() + " QUIT :" + reason;
-
 	user->bufferMessage(this, quitMsg);
 
 	std::list<unsigned int> joined_chans = user->getJoinedChannels();
