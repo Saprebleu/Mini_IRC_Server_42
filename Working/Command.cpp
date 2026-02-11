@@ -33,10 +33,16 @@ bool	Command::handle_ping(MiniIRCd *server, User *user, const IRCMessage msg) {
 }
 
 bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
+	if (!user->isPasswordSet())
+	{
+		user->bufferMessage(server, ":MiniIRCd ERROR :Password reauired to authenticate!");
+		return false;
+	}
 	if (msg.params.empty()) {
 		ERR_NONICKNAMEGIVEN(server, user);
 		return false;
 	}
+	
 	std::string newnick = msg.params[0];
 	std::string oldnick = user->getNickname();
 	if (newnick[0] == ':')
@@ -153,7 +159,8 @@ bool	Command::handle_join(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 		if (user->getJoinedChannels().size() >= MAX_CHANNELS_PER_USER) {
 			ERR_TOOMANYCHANNELS(server, user, chanName);
-			return false;
+			// return false;
+			continue;
 		}
 
 		Channel	*chan = server->getChannelByName(chanName);
@@ -270,13 +277,32 @@ void Command::handle_quit(MiniIRCd *server, User *user, const IRCMessage msg) {
 	std::string reason = msg.trailing.empty() ? "leaving" : msg.trailing;
 	std::string	quitMsg = ":" + user->getHostMask() + " Quit :" + reason;
 
+	std::cout << "=> handle_quit\n";
+
 	std::vector<Channel *>	chans = server->getChannels();
 	for (std::vector<Channel *>::iterator it = chans.begin(); it != chans.end(); it++) {
 		if ((*it)->isMember(user)) {
 			(*it)->broadcast(server, NULL, quitMsg);
+			std::cout << (*it)->getName() << "\n(channel user list is "
+					  << (*it)->getMembers().size()  << ")\n";
+			std::cout << (*it)->getName() << "(channel oper list is "
+					  << (*it)->getOperators().size()  << ")\n";
 			(*it)->removeMember(user);
+			std::cout << "Remove user " << user->getNickname()
+					  << " from channel "
+					  << (*it)->getName()
+					  << "\n(channel user list is "
+					  << (*it)->getMembers().size()  << ")\n"
+					  << "\n(channel oper list is "
+					  << (*it)->getOperators().size()  << ")\n";
+	
 			if ((*it)->getMembers().empty() && (*it)->getOperators().empty())
+			{
 				server->deleteChannel(*it);
+				std::cout << "Channel " << (*it)->getName()
+						  << " deleted, after "
+						  << user->getNickname() << " quits.\n";
+			}
 		}
 		user->removeJoinedChannel((*it)->getId());
 	}
@@ -401,7 +427,6 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 	std::string	target = msg.params[0];
 
-
 	if (target[0] == '#') {
 		Channel	*chan = server->getChannelByName(target);
 		if (!chan) {
@@ -520,7 +545,9 @@ bool	Command::handle_mode(MiniIRCd *server, User *user, const IRCMessage msg) {
 								if (limit != 0) {
 									chan->setUserLimit(limit);
 									plus_modes += "l";
-									plus_args += args[argIdx - 1] + " ";
+									std::ostringstream os;
+									os << limit << " ";
+									plus_args += os.str();
 								}
 							}
 						} else if (minus_modes.find("l") == std::string::npos) {

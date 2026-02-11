@@ -144,6 +144,7 @@ void	Channel::removeMember(User *user) {
 	for (std::list<User *>::iterator it = members_.begin(); it != members_.end(); it++) {
 		if ((*it)->getNickname() == user->getNickname()) {
 			members_.erase(it);
+			removeOperator(user);
 			return ;
 		}
 	}

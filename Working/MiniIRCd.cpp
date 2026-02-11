@@ -236,7 +236,9 @@ void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 				channel->removeOperator(user);
 
 			if (channel->getMembers().empty() && channel->getOperators().empty()) {
-				std::cout << "Channel " << channel->getName() << " destroyed\n";
+				std::cout << "Channel " << channel->getName()
+						  << " deleted, after "
+						  << user->getNickname() << " quits.\n";
 				deleteChannel(channel);
 			}
 		}
@@ -286,6 +288,33 @@ bool	MiniIRCd::readUser(int fd) {
 		disconnectUser(fd);
 		return false;
 	}
+
+	std::cout << "BEFORE dETECTING ^D\n";
+	std::cout << msg << std::endl;
+	
+	while (!msg.empty() && msg[0] == 4)
+		msg.substr(1);
+	while (!msg.empty() && msg[msg.size() - 1] == 4)
+		msg.substr(0, msg.size() - 1);
+
+	size_t i = 0;
+	while (i < msg.size() - 1)
+	{
+		if (msg[i] == 4)
+		{
+			std::cout << "Found " << 4 << "at " << i << std::endl;
+			std::string buf_1;
+			std::string buf_2;
+			buf_1 = msg.substr(0, i);
+			buf_2 = msg.substr(i + 1);
+			msg = buf_1 + buf_2;
+		}
+		else
+			++i;
+	}
+
+	std::cout << "AFTER ^D\n";
+	std::cout << msg << std::endl;
 
 	std::vector<std::string>	lines = split(msg, '\n');
 

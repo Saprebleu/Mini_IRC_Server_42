@@ -45,7 +45,7 @@ int main(int argc, char** argv)
 
 	int val = parseArgs(argv[1], argv[2]);
 	if (val != 0) {
-		std::cout << "Error " << val << " :\n";
+		// std::cout << "Error " << val << " :\n";
 		switch (val) {
 			case 1 :
 				std::cerr << "Port must only be numbers\n";
