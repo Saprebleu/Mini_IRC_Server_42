@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/09 19:09:38 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 16:38:42 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -35,6 +35,7 @@
 #include <csignal>
 
 #include <iostream>
+
 
 volatile bool	MiniIRCd::shutdown = false;
 
@@ -88,9 +89,9 @@ const std::string	&MiniIRCd::getPassword(void) const {
 	return server_password_;
 }
 
-std::set<std::string>	MiniIRCd::getNicknames(void) const {
-	return nicknames_;
-}
+// std::set<std::string>&	MiniIRCd::getNicknames(void) {
+// 	return nicknames_;
+// }
 
 std::map<std::string, int>	MiniIRCd::getNickMap(void) const {
 	return nick_map_;
@@ -160,7 +161,7 @@ void	MiniIRCd::addOperator(User *user) {
 }
 
 void	MiniIRCd::addNickname(std::string nickname, int fd) {
-	nicknames_.insert(nickname);
+	// nicknames_.insert(nickname);
 	nick_map_.insert(std::make_pair(nickname, fd));
 }
 
@@ -219,6 +220,7 @@ void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 	User	*user = users_[fd];
 	if (user == NULL)
 		return;
+	std::cout << "\n=> disconnectUser " << user->getNickname() << "\n";
 
 	std::string	quitMsg = ":" + user->getHostMask() + " QUIT :" + reason;
 	user->bufferMessage(this, quitMsg);
@@ -227,18 +229,16 @@ void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 	for (std::list<unsigned int>::iterator it = joined_chans.begin(); it != joined_chans.end(); it++) {
 		unsigned int chan_id = *it;
 		Channel *channel = getChannelById(chan_id);
-
 		if (channel) {
 			channel->broadcast(this, user, quitMsg);
-
 			channel->removeMember(user);
-			if (channel->isOperator(user))
-				channel->removeOperator(user);
-
-			if (channel->getMembers().empty() && channel->getOperators().empty()) {
-				std::cout << "Channel " << channel->getName()
-						  << " deleted, after "
-						  << user->getNickname() << " quits.\n";
+			std::cout << channel->getName() << " removes " << user->getNickname()
+					  << "\n";
+			// if (channel->isOperator(user))
+			// 	channel->removeOperator(user);
+			if (channel->getMembers().empty() && channel->getOperators().empty())
+			{
+				std::cout << channel->getName() << " channel is deleted\n\n";
 				deleteChannel(channel);
 			}
 		}
@@ -289,32 +289,7 @@ bool	MiniIRCd::readUser(int fd) {
 		return false;
 	}
 
-	std::cout << "BEFORE dETECTING ^D\n";
-	std::cout << msg << std::endl;
-	
-	while (!msg.empty() && msg[0] == 4)
-		msg.substr(1);
-	while (!msg.empty() && msg[msg.size() - 1] == 4)
-		msg.substr(0, msg.size() - 1);
-
-	size_t i = 0;
-	while (i < msg.size() - 1)
-	{
-		if (msg[i] == 4)
-		{
-			std::cout << "Found " << 4 << "at " << i << std::endl;
-			std::string buf_1;
-			std::string buf_2;
-			buf_1 = msg.substr(0, i);
-			buf_2 = msg.substr(i + 1);
-			msg = buf_1 + buf_2;
-		}
-		else
-			++i;
-	}
-
-	std::cout << "AFTER ^D\n";
-	std::cout << msg << std::endl;
+	command_without_ctrl_Ds(msg);
 
 	std::vector<std::string>	lines = split(msg, '\n');
 

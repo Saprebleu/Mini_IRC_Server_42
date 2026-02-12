@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:52:54 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/09 14:57:42 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 12:53:39 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -45,7 +45,6 @@ int main(int argc, char** argv)
 
 	int val = parseArgs(argv[1], argv[2]);
 	if (val != 0) {
-		// std::cout << "Error " << val << " :\n";
 		switch (val) {
 			case 1 :
 				std::cerr << "Port must only be numbers\n";

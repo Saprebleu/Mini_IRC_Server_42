@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Channel.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 15:30:19 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/01 13:02:12 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/12 14:43:52 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -48,7 +48,7 @@ public:
 	void				addInvited(User *user);
 	void				removeInvited(User *user);
 	void				setUserLimit(int limit);
-	void				setTopic(std::string topic, std::string creator);
+	void				setTopic(std::string topic, const User* creator);
 
 	bool				isMember(User *user);
 	bool				isOperator(User *user);
@@ -66,7 +66,7 @@ private:
 	int					id_;
 	std::string			topic_;
 	std::string			topic_time_;
-	std::string			topic_creator_;
+	User *				topic_creator_;
 	std::string			name_;
 	std::string			password_;
 	std::string			creation_time_;

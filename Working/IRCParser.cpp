@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   IRCParser.cpp                                      :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: dgerhard <dgerhard@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:57:34 by dgerhard          #+#    #+#             */
-/*   Updated: 2025/11/30 09:43:44 by dgerhard         ###   ########.fr       */
+/*   Updated: 2026/02/12 13:25:30 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -54,4 +54,17 @@ IRCMessage parseLine(const std::string& line)
 		}
 	}
 	return msg;
+}
+
+void	command_without_ctrl_Ds(std::string& command_line) {
+	std::string::iterator s_it = command_line.begin();
+
+	while (s_it != command_line.end())
+	{
+		if (*s_it == EOT)
+			s_it = command_line.erase(s_it);
+		else
+			++s_it;
+	}
+	return ;
 }

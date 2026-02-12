@@ -3,16 +3,18 @@
 /*                                                        :::      ::::::::   */
 /*   IRCParser.hpp                                      :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: janna <janna@student.42.fr>                +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:55:03 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/01/07 19:58:19 by janna            ###   ########.fr       */
+/*   Updated: 2026/02/12 13:25:33 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #pragma once
 #include <string>
 #include <vector>
+
+#define EOT 4  // -> ctrl+D
 
 struct IRCMessage
 {
@@ -24,4 +26,5 @@ struct IRCMessage
 
 /* Parse a single IRC protocol line (without CRLF).
    Returns an IRCMessage with parsed fields. */
-IRCMessage parseLine(const std::string& line);
+IRCMessage	parseLine(const std::string& line);
+void		command_without_ctrl_Ds(std::string& command_line);

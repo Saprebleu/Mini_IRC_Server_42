@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/07 15:19:36 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 16:51:26 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,6 +21,7 @@
 #include "User.hpp"
 #include "Channel.hpp"
 
+
 class MiniIRCd {
 public:
 	static volatile bool	shutdown;
@@ -30,7 +31,6 @@ public:
 	MiniIRCd(const MiniIRCd &other);
 
 	const std::string			&getPassword(void) const;
-	std::set<std::string>		getNicknames(void) const;
 	std::map<std::string, int>	getNickMap(void) const;
 	std::map<int, User *>		getUsers(void) const;
 	std::vector<Channel *>		getChannels(void) const;
@@ -63,7 +63,6 @@ private:
 	std::string					port_;
 	std::string					server_password_;
 	std::string					created_time_;
-	std::set<std::string>		nicknames_;
 	std::map<std::string, int>	nick_map_;
 	std::map<int, User *>		users_;
 	std::vector<Channel *>		channels_;

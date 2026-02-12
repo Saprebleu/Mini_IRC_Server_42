@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/09 19:08:10 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 16:53:17 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -33,11 +33,6 @@ bool	Command::handle_ping(MiniIRCd *server, User *user, const IRCMessage msg) {
 }
 
 bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
-	if (!user->isPasswordSet())
-	{
-		user->bufferMessage(server, ":MiniIRCd ERROR :Password reauired to authenticate!");
-		return false;
-	}
 	if (msg.params.empty()) {
 		ERR_NONICKNAMEGIVEN(server, user);
 		return false;
@@ -45,6 +40,7 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 	
 	std::string newnick = msg.params[0];
 	std::string oldnick = user->getNickname();
+
 	if (newnick[0] == ':')
 		newnick = newnick.substr(1);
 
@@ -63,10 +59,12 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 	if (!server->getPassword().empty() && !user->isPasswordSet()) {
 		ERR_PASSWDMISMATCH_USER(server, user);
+		server->disconnectUser(user->getFd(), "Erroneus password");
 		return false;
 	}
 
 	std::string nickMsg;
+	nickMsg = ":" + user->getHostMask() + " NICK :" + newnick;
 	user->setNickname(newnick);
 
 	if (oldnick.empty() && !user->isAuth())
@@ -74,17 +72,15 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 		IRCMessage msg_for_user;
 		msg_for_user.params.push_back(newnick); 
 		msg_for_user.trailing = newnick;
-		if (handle_user(server, user, msg_for_user))
-			nickMsg = ":" + newnick + " NICK :" + newnick;
-		else
+		nickMsg.clear();
+		nickMsg = ":" + newnick + " NICK :" + newnick;
+		if (!handle_user(server, user, msg_for_user))
 		{
 			user->setNickname("");
-		 	return false;	
+		 	return false;
 		}
 	}
-	else
-		nickMsg = ":" + oldnick + "!" + user->getUsername() + "@localhost NICK :" + newnick;
-
+		
 	user->bufferMessage(server, nickMsg);
 	server->addNickname(newnick, user->getFd());
 
@@ -99,8 +95,6 @@ bool	Command::handle_nick(MiniIRCd *server, User *user, const IRCMessage msg) {
 	return true;
 }
 bool	Command::handle_user(MiniIRCd *server, User *user, const IRCMessage msg) {
-	if (user->getNickname().empty())
-		return false; 
 	if (!server->getPassword().empty() && !user->isPasswordSet()) {
 		ERR_PASSWDMISMATCH_USER(server, user);
 		server->disconnectUser(user->getFd());
@@ -112,8 +106,8 @@ bool	Command::handle_user(MiniIRCd *server, User *user, const IRCMessage msg) {
 		return false;
 	}
 
-	if (user->isUsernameSet()) {
-		ERR_ALREADYREGISTERED(server, user);
+	if (!user->getNickname().empty() && user->isUsernameSet()) {
+		ERR_ALREADYREGISTERED(server, user); // 
 		return true; // Do not disconnect but ignore command
 	}
 
@@ -134,6 +128,7 @@ bool	Command::handle_user(MiniIRCd *server, User *user, const IRCMessage msg) {
 		RPL_MYINFO(server, user);
 		user->setWelcomeSent(true);
 	}
+
 	return true;
 }
 
@@ -153,13 +148,12 @@ bool	Command::handle_join(MiniIRCd *server, User *user, const IRCMessage msg) {
 		std::string	key = (i < keys.size()) ? keys[i] : "";
 
 		if (!isValidChannelName(chanName)) {
-			ERR_BADCHANNAME(server, user, chanName); // 479
+			ERR_BADCHANNAME(server, user, chanName);
 			continue;
 		}
 
 		if (user->getJoinedChannels().size() >= MAX_CHANNELS_PER_USER) {
 			ERR_TOOMANYCHANNELS(server, user, chanName);
-			// return false;
 			continue;
 		}
 
@@ -241,18 +235,18 @@ bool	Command::handle_part(MiniIRCd *server, User *user, const IRCMessage msg) {
 
 bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg) {
 	if (msg.params.empty()) {
-		ERR_NORECIPIENT(server, user); // 411
+		ERR_NORECIPIENT(server, user);
 		return false;
 	}
 	if (msg.params.size() < 2 && msg.trailing.empty()) {
-		ERR_NOTEXTTOSEND(server, user); // 412
+		ERR_NOTEXTTOSEND(server, user);
 		return false;
 	}
 
 	std::string target = msg.params[0];
 	std::string text = msg.params.size() > 1 ? msg.params[1] : msg.trailing;
 
-	if (text.length() > 510) // 512
+	if (text.length() > 510)
 		return true;
 
 	if (target[0] == '#') {
@@ -277,32 +271,13 @@ void Command::handle_quit(MiniIRCd *server, User *user, const IRCMessage msg) {
 	std::string reason = msg.trailing.empty() ? "leaving" : msg.trailing;
 	std::string	quitMsg = ":" + user->getHostMask() + " Quit :" + reason;
 
-	std::cout << "=> handle_quit\n";
-
 	std::vector<Channel *>	chans = server->getChannels();
 	for (std::vector<Channel *>::iterator it = chans.begin(); it != chans.end(); it++) {
 		if ((*it)->isMember(user)) {
 			(*it)->broadcast(server, NULL, quitMsg);
-			std::cout << (*it)->getName() << "\n(channel user list is "
-					  << (*it)->getMembers().size()  << ")\n";
-			std::cout << (*it)->getName() << "(channel oper list is "
-					  << (*it)->getOperators().size()  << ")\n";
 			(*it)->removeMember(user);
-			std::cout << "Remove user " << user->getNickname()
-					  << " from channel "
-					  << (*it)->getName()
-					  << "\n(channel user list is "
-					  << (*it)->getMembers().size()  << ")\n"
-					  << "\n(channel oper list is "
-					  << (*it)->getOperators().size()  << ")\n";
-	
 			if ((*it)->getMembers().empty() && (*it)->getOperators().empty())
-			{
 				server->deleteChannel(*it);
-				std::cout << "Channel " << (*it)->getName()
-						  << " deleted, after "
-						  << user->getNickname() << " quits.\n";
-			}
 		}
 		user->removeJoinedChannel((*it)->getId());
 	}
@@ -341,6 +316,7 @@ void	Command::handle_kill(MiniIRCd *server, User *user, const IRCMessage msg) {
 			<< user->getNickname()<< " :"
 			<< msg.trailing;
 	server->disconnectUser(target->getFd(), killMsg.str());
+	return ;
 }
 
 void	Command::handle_cap(MiniIRCd *server, User *user, const IRCMessage msg) {
@@ -687,7 +663,7 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 
 	std::string	newTopic = msg.trailing;
-	chan->setTopic(newTopic, user->getHostMask());
+	chan->setTopic(newTopic, user);
 	chan->broadcast(server, NULL, ":" + user->getHostMask() + " TOPIC " + chanName + " :" + newTopic);
 	return true;
 }

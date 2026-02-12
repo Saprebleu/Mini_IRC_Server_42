@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/09 18:42:54 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 16:22:18 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -37,7 +37,7 @@
 #define ERR_NOTONCHANNEL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 442 " + GET_NICK(usr) + " " + chan + " :You're not on that channel"))
 #define ERR_USERONCHANNEL(srv, usr, nick, chan) (usr->bufferMessage(srv, ":MiniIRCd 443 " + GET_NICK(usr) + " " + nick + " " + chan + " :is already on channel"))
 #define ERR_NEEDMOREPARAMS(srv, usr, cmd) (usr->bufferMessage(srv, ":MiniIRCd 461 " + GET_NICK(usr) + " " + cmd + " :Not enough parameters"))
-#define ERR_ALREADYREGISTERED(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 462 " + GET_NICK(usr) + " :You may not reregister"))
+#define ERR_ALREADYREGISTERED(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 462 " + GET_NICK(usr) + " :You may not reregister again"))
 #define ERR_PASSWDMISMATCH_USER(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 464 " + GET_NICK(usr) + " :Password required"))
 #define ERR_PASSWDMISMATCH(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 464 " + GET_NICK(usr) + " :Password incorrect"))
 #define ERR_CHANNELISFULL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 471 " + GET_NICK(usr) + " " + chan + " :Cannot join channel (+l)"))
