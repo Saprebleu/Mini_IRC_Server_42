@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 16:53:17 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 21:20:49 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -663,7 +663,7 @@ bool	Command::handle_topic(MiniIRCd *server, User *user, const IRCMessage msg) {
 	}
 
 	std::string	newTopic = msg.trailing;
-	chan->setTopic(newTopic, user);
+	chan->setTopic(newTopic, user->getHostMask());
 	chan->broadcast(server, NULL, ":" + user->getHostMask() + " TOPIC " + chanName + " :" + newTopic);
 	return true;
 }

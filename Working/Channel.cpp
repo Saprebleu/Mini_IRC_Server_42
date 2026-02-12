@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 14:45:57 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/12 21:13:24 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,7 +25,7 @@ Channel::Channel(unsigned int id, std::string name) {
 	t_mode_ = true;
 	password_ = "";
 	topic_ = "";
-	topic_creator_ = NULL;
+	topic_creator_ = "";
 	user_limit_ = -1;
 	std::ostringstream	oss;
 	oss << std::time(NULL);
@@ -65,7 +65,7 @@ std::string	Channel::getTopicTime(void) const {
 }
 
 std::string	Channel::getTopicCreator(void) const {
-	return topic_creator_->getNickname();
+	return topic_creator_;
 }
 
 std::string	Channel::getName(void) const {
@@ -172,12 +172,12 @@ void	Channel::setUserLimit(int limit) {
 	user_limit_ = limit;
 }
 
-void	Channel::setTopic(std::string topic, const User* creator) {
+void	Channel::setTopic(std::string topic, const std::string& creator) {
 	topic_ = topic;
 	std::ostringstream	oss;
 	oss << std::time(NULL);
 	topic_time_ = oss.str();
-	topic_creator_ = const_cast<User *>(creator);
+	topic_creator_ = creator;
 }
 
 bool	Channel::isMember(User *user) {
