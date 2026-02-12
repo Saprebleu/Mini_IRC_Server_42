@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Channel.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
+/*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/19 15:02:48 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/01 13:03:05 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/12 21:13:24 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,6 +25,7 @@ Channel::Channel(unsigned int id, std::string name) {
 	t_mode_ = true;
 	password_ = "";
 	topic_ = "";
+	topic_creator_ = "";
 	user_limit_ = -1;
 	std::ostringstream	oss;
 	oss << std::time(NULL);
@@ -144,6 +145,7 @@ void	Channel::removeMember(User *user) {
 	for (std::list<User *>::iterator it = members_.begin(); it != members_.end(); it++) {
 		if ((*it)->getNickname() == user->getNickname()) {
 			members_.erase(it);
+			removeOperator(user);
 			return ;
 		}
 	}
@@ -170,7 +172,7 @@ void	Channel::setUserLimit(int limit) {
 	user_limit_ = limit;
 }
 
-void	Channel::setTopic(std::string topic, std::string creator) {
+void	Channel::setTopic(std::string topic, const std::string& creator) {
 	topic_ = topic;
 	std::ostringstream	oss;
 	oss << std::time(NULL);
