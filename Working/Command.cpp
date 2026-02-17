@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:08:15 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 21:20:49 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/17 12:22:15 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -263,6 +263,28 @@ bool	Command::handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg)
 			return false;
 		}
 		targetUser->bufferMessage(server, ":" + user->getHostMask() + " PRIVMSG " + target + " :" + text);
+	}
+	return true;
+}
+
+// NOTICE cannot be send to several destinators at once like PRIVMSG.
+bool	Command::handle_notice(MiniIRCd *server, User *user, const IRCMessage msg) {
+	if (msg.params.size() < 1 || msg.trailing.empty())
+		return false;
+
+	std::string target = msg.params[0];
+	std::string text = msg.trailing;
+
+	if (target[0] == '#') {
+		Channel	*chan = server->getChannelByName(target);
+		if (!chan)
+			return false;
+		chan->broadcast(server, user, ":" + user->getHostMask() + " NOTICE " + target + " :" + text);
+	} else {
+		User	*targetUser = server->getUserByNickname(target);
+		if (!targetUser)
+			return false;
+		targetUser->bufferMessage(server, ":" + user->getHostMask() + " NOTICE " + target + " :" + text);
 	}
 	return true;
 }

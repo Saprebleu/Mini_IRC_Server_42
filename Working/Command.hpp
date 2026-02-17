@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 20:58:15 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/17 12:17:02 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -78,6 +78,7 @@ public:
 	static bool			handle_join(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_part(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg);
+	static bool			handle_notice(MiniIRCd *server, User *user, const IRCMessage msg);
 	static void			handle_quit(MiniIRCd *server, User *user, const IRCMessage msg);
 	static void			handle_cap(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_who(MiniIRCd *server, User *user, const IRCMessage msg);

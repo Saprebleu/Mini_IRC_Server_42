@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:53:18 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/12 16:51:26 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/17 11:40:04 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -93,6 +93,11 @@ public:
 };
 
 class AcceptErrorException : public std::exception {
+public:
+	const char *what() const throw();
+};
+
+class NonBlockErrorException : public std::exception {
 public:
 	const char *what() const throw();
 };
