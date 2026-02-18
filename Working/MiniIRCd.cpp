@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/06 16:35:10 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/17 11:48:25 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -35,6 +35,7 @@
 #include <csignal>
 
 #include <iostream>
+
 
 volatile bool	MiniIRCd::shutdown = false;
 
@@ -86,10 +87,6 @@ MiniIRCd::MiniIRCd(const MiniIRCd &other) {
 
 const std::string	&MiniIRCd::getPassword(void) const {
 	return server_password_;
-}
-
-std::set<std::string>	MiniIRCd::getNicknames(void) const {
-	return nicknames_;
 }
 
 std::map<std::string, int>	MiniIRCd::getNickMap(void) const {
@@ -160,7 +157,6 @@ void	MiniIRCd::addOperator(User *user) {
 }
 
 void	MiniIRCd::addNickname(std::string nickname, int fd) {
-	nicknames_.insert(nickname);
 	nick_map_.insert(std::make_pair(nickname, fd));
 }
 
@@ -201,9 +197,12 @@ void	MiniIRCd::deleteChannel(Channel *channel) {
 
 void	MiniIRCd::newUser(void) {
 	int	accept_fd = accept(server_socket_, NULL, NULL);
-	if (accept_fd== -1)
+	if (accept_fd == -1)
 		throw AcceptErrorException();
-
+	int non_blocking_fd = fcntl(accept_fd, F_SETFL, O_NONBLOCK);
+	if (non_blocking_fd == -1)
+		throw NonBlockErrorException();
+	
 	struct pollfd	new_pfd;
 	new_pfd.fd = accept_fd;
 	new_pfd.events = POLLIN;
@@ -214,32 +213,24 @@ void	MiniIRCd::newUser(void) {
 	std::cout << "New connection on 127.0.0.1\n";
 }
 
-void	MiniIRCd::disconnectUser(int fd) {
+// Default reason is set in the MiniIRCd header file
+void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 	User	*user = users_[fd];
 	if (user == NULL)
 		return;
 
-	std::string reason = "Client Quit";
 	std::string	quitMsg = ":" + user->getHostMask() + " QUIT :" + reason;
-
 	user->bufferMessage(this, quitMsg);
 
 	std::list<unsigned int> joined_chans = user->getJoinedChannels();
 	for (std::list<unsigned int>::iterator it = joined_chans.begin(); it != joined_chans.end(); it++) {
 		unsigned int chan_id = *it;
 		Channel *channel = getChannelById(chan_id);
-
 		if (channel) {
 			channel->broadcast(this, user, quitMsg);
-
 			channel->removeMember(user);
-			if (channel->isOperator(user))
-				channel->removeOperator(user);
-
-			if (channel->getMembers().empty() && channel->getOperators().empty()) {
-				std::cout << "Channel " << channel->getName() << " destroyed\n";
+			if (channel->getMembers().empty() && channel->getOperators().empty())
 				deleteChannel(channel);
-			}
 		}
 	}
 
@@ -287,6 +278,8 @@ bool	MiniIRCd::readUser(int fd) {
 		disconnectUser(fd);
 		return false;
 	}
+
+	command_without_ctrl_Ds(msg);
 
 	std::vector<std::string>	lines = split(msg, '\n');
 
@@ -374,6 +367,8 @@ bool	MiniIRCd::handle_command(int fd, std::string msg) {
 		return (Command::handle_whois(this, users_[fd], cmd));
 	} else if (cmd.command == "PRIVMSG") {
 		return (Command::handle_privmsg(this, users_[fd], cmd));
+	} else if (cmd.command == "NOTICE") {
+		return (Command::handle_notice(this, users_[fd], cmd));
 	} else if (cmd.command == "MODE") {
 		return (Command::handle_mode(this, users_[fd], cmd));
 	} else if (cmd.command == "TOPIC") {
@@ -407,4 +402,5 @@ const char	*SocketErrorException::what(void) const throw() { return "Error: sock
 const char	*BindErrorException::what(void) const throw() { return "Error: bind failed"; }
 const char	*ListenErrorException::what(void) const throw() { return "Error: listen failed"; }
 const char	*AcceptErrorException::what(void) const throw() { return "Error: accept failed"; }
+const char	*NonBlockErrorException::what(void) const throw() { return "Error: fcntl failed"; }
 const char	*PollErrorException::what(void) const throw() { return "Error: poll failed"; }

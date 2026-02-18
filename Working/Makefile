@@ -6,7 +6,7 @@
 #    By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/04 09:45:40 by dgerhard          #+#    #+#              #
-#    Updated: 2026/01/24 12:45:54 by jayzatov         ###   ########.fr        #
+#    Updated: 2026/02/12 20:57:25 by jayzatov         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -23,6 +23,13 @@ SRC = main.cpp \
 	  User.cpp \
 	  Utils.cpp
 
+HEADERS = MiniIRCd.hpp \
+		  IRCParser.hpp \
+		  Channel.hpp \
+		  Command.hpp \
+	  	  User.hpp \
+	  	  Utils.hpp
+
 OBJS_DIR = .objs/
 OBJ = $(SRC:.cpp=.o)
 OBJS = $(addprefix $(OBJS_DIR), $(OBJ))
@@ -33,7 +40,7 @@ $(NAME): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
 	@echo "\n\033[96mThe MiniIRC server is available for use :D\n"
 
-$(OBJS_DIR)%.o: %.cpp
+$(OBJS_DIR)%.o: %.cpp $(HEADERS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ -c $<
 
