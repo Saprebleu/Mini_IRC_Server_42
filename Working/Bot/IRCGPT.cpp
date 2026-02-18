@@ -6,11 +6,12 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/02 12:45:05 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 21:49:27 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/18 13:21:39 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "IRCGPT.hpp"
+#include <cerrno>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -128,6 +129,7 @@ static void	signal_handler(int signum) {
 IRCGPT::IRCGPT(const std::string &ip, int port, const std::string &password) : server_ip_(ip), port_(port), nickname_("IRCGPT"), password_(password) {
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);
+	std::signal(SIGPIPE, SIG_IGN);
 
 	chat_bot_ = Bot();
 	init_socket();
@@ -137,36 +139,35 @@ void	IRCGPT::run(void) {
 	connect_to_server();
 	authenticate();
 
-	struct pollfd	fds[1];
-	fds[0].fd = sock_;
-	fds[0].events = POLLIN;
-
 	char	buf[1024];
 	std::string	buffer;
 
 	std::cout << "Bot started. Waiting for private messages...\n";
 
 	while (!shutdown_) {
-		int	ret = poll(fds, 1, -1);
-		if (ret < 0)
+		std::memset(buf, 0, sizeof(buf));
+		int	bytes_read = recv(sock_, buf, sizeof(buf) - 1, 0);
+
+		if (bytes_read < 0) {
+			if (errno == EAGAIN || errno == EWOULDBLOCK)
+				continue;
+
+			std::cout << "Disconnected from server.\n";
 			break;
+		} else if (bytes_read == 0) {
+			std::cout << "Disconnected from server.\n";
+			break;
+		}
 
-		if (fds[0].revents & POLLIN) {
-			std::memset(buf, 0, sizeof(buf));
-			int	bytes_read = recv(sock_, buf, sizeof(buf) - 1, 0);
-			if (bytes_read <= 0) {
-				std::cout << "Disconnected from server.\n";
-				break;
-			}
-			buffer.append(buf, bytes_read);
 
-			size_t	pos = 0;
-			std::string	delimiter = "\r\n";
-			while ((pos = buffer.find(delimiter)) != std::string::npos) {
-				std::string	line = buffer.substr(0, pos);
-				buffer.erase(0, pos + delimiter.length());
-				process_line(line);
-			}
+		buffer.append(buf, bytes_read);
+
+		size_t	pos = 0;
+		std::string	delimiter = "\r\n";
+		while ((pos = buffer.find(delimiter)) != std::string::npos) {
+			std::string	line = buffer.substr(0, pos);
+			buffer.erase(0, pos + delimiter.length());
+			process_line(line);
 		}
 	}
 }
@@ -175,6 +176,11 @@ void	IRCGPT::init_socket(void) {
 	sock_ = socket(AF_INET, SOCK_STREAM, 0);
 	if (sock_ < 0)
 		throw SocketErrorException();
+
+	struct timeval tv;
+	tv.tv_sec = 1;
+	tv.tv_usec = 0;
+	setsockopt(sock_, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
 }
 
 void	IRCGPT::connect_to_server(void) {
@@ -197,7 +203,12 @@ void	IRCGPT::connect_to_server(void) {
 
 void	IRCGPT::send_raw(const std::string &msg) {
 	std::string	full_msg = msg + "\r\n";
-	send(sock_, full_msg.c_str(), full_msg.length(), 0);
+
+	if (send(sock_, full_msg.c_str(), full_msg.length(), 0) < 0) {
+		std::cerr << "Error: Connection lost or write failed.\n";
+		shutdown_ = true;
+		return;
+	}
 	std::cout << "[SENT] " << msg << "\n";
 }
 
