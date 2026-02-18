@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/01/14 17:07:21 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/04 16:46:26 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/17 12:17:02 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,9 +22,10 @@
 
 // Errors
 #define ERR_NOSUCHNICK(srv, usr, nick) (usr->bufferMessage(srv, ":MiniIRCd 401 " + GET_NICK(usr) + " " + nick + " :No such nick/channel"))
+#define ERR_NOSUCHSERVER(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 402 " + GET_NICK(usr) + " :No such server"))
 #define ERR_NOSUCHCHANNEL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 403 " + GET_NICK(usr) + " " + chan + " :No such channel"))
 #define ERR_CANNOTSENDTOCHAN(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 404 " + GET_NICK(usr) + " " + chan + " :Cannot send to channel"))
-#define ERR_TOOMANYCHANNELS(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 405 " + GET_NICK(usr) + " :You have joined too many channels"))
+#define ERR_TOOMANYCHANNELS(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 405 " + GET_NICK(usr) + " :" + chan))
 #define ERR_NORECIPIENT(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 411 " + GET_NICK(usr) + " :No recipient given (PRIVMSG)"))
 #define ERR_NOTEXTTOSEND(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 412 " + GET_NICK(usr) + " :No text to send"))
 #define ERR_NOCMD(srv, usr, cmd) (usr->bufferMessage(srv, ":MiniIRCd 421 " + GET_NICK(usr) + " " + cmd + " :Unknown command"))
@@ -36,7 +37,7 @@
 #define ERR_NOTONCHANNEL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 442 " + GET_NICK(usr) + " " + chan + " :You're not on that channel"))
 #define ERR_USERONCHANNEL(srv, usr, nick, chan) (usr->bufferMessage(srv, ":MiniIRCd 443 " + GET_NICK(usr) + " " + nick + " " + chan + " :is already on channel"))
 #define ERR_NEEDMOREPARAMS(srv, usr, cmd) (usr->bufferMessage(srv, ":MiniIRCd 461 " + GET_NICK(usr) + " " + cmd + " :Not enough parameters"))
-#define ERR_ALREADYREGISTERED(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 462 " + GET_NICK(usr) + " :You may not reregister"))
+#define ERR_ALREADYREGISTERED(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 462 " + GET_NICK(usr) + " :You may not reregister again"))
 #define ERR_PASSWDMISMATCH_USER(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 464 " + GET_NICK(usr) + " :Password required"))
 #define ERR_PASSWDMISMATCH(srv, usr) (usr->bufferMessage(srv, ":MiniIRCd 464 " + GET_NICK(usr) + " :Password incorrect"))
 #define ERR_CHANNELISFULL(srv, usr, chan) (usr->bufferMessage(srv, ":MiniIRCd 471 " + GET_NICK(usr) + " " + chan + " :Cannot join channel (+l)"))
@@ -77,6 +78,7 @@ public:
 	static bool			handle_join(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_part(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_privmsg(MiniIRCd *server, User *user, const IRCMessage msg);
+	static bool			handle_notice(MiniIRCd *server, User *user, const IRCMessage msg);
 	static void			handle_quit(MiniIRCd *server, User *user, const IRCMessage msg);
 	static void			handle_cap(MiniIRCd *server, User *user, const IRCMessage msg);
 	static bool			handle_who(MiniIRCd *server, User *user, const IRCMessage msg);
