@@ -6,11 +6,12 @@
 /*   By: rbaticle <rbaticle@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/02 12:45:05 by rbaticle          #+#    #+#             */
-/*   Updated: 2026/02/12 21:49:27 by rbaticle         ###   ########.fr       */
+/*   Updated: 2026/02/18 12:25:40 by rbaticle         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "IRCGPT.hpp"
+#include <cerrno>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -137,36 +138,35 @@ void	IRCGPT::run(void) {
 	connect_to_server();
 	authenticate();
 
-	struct pollfd	fds[1];
-	fds[0].fd = sock_;
-	fds[0].events = POLLIN;
-
 	char	buf[1024];
 	std::string	buffer;
 
 	std::cout << "Bot started. Waiting for private messages...\n";
 
 	while (!shutdown_) {
-		int	ret = poll(fds, 1, -1);
-		if (ret < 0)
+		std::memset(buf, 0, sizeof(buf));
+		int	bytes_read = recv(sock_, buf, sizeof(buf) - 1, 0);
+
+		if (bytes_read < 0) {
+			if (errno == EAGAIN || errno == EWOULDBLOCK)
+				continue;
+
+			std::cout << "Disconnected from server.\n";
 			break;
+		} else if (bytes_read == 0) {
+			std::cout << "Disconnected from server.\n";
+			break;
+		}
 
-		if (fds[0].revents & POLLIN) {
-			std::memset(buf, 0, sizeof(buf));
-			int	bytes_read = recv(sock_, buf, sizeof(buf) - 1, 0);
-			if (bytes_read <= 0) {
-				std::cout << "Disconnected from server.\n";
-				break;
-			}
-			buffer.append(buf, bytes_read);
 
-			size_t	pos = 0;
-			std::string	delimiter = "\r\n";
-			while ((pos = buffer.find(delimiter)) != std::string::npos) {
-				std::string	line = buffer.substr(0, pos);
-				buffer.erase(0, pos + delimiter.length());
-				process_line(line);
-			}
+		buffer.append(buf, bytes_read);
+
+		size_t	pos = 0;
+		std::string	delimiter = "\r\n";
+		while ((pos = buffer.find(delimiter)) != std::string::npos) {
+			std::string	line = buffer.substr(0, pos);
+			buffer.erase(0, pos + delimiter.length());
+			process_line(line);
 		}
 	}
 }
