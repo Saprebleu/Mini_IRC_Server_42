@@ -6,7 +6,7 @@
 /*   By: jayzatov <jayzatov@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/18 15:58:49 by dgerhard          #+#    #+#             */
-/*   Updated: 2026/02/17 11:48:25 by jayzatov         ###   ########.fr       */
+/*   Updated: 2026/02/20 17:55:21 by jayzatov         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -260,24 +260,21 @@ void	MiniIRCd::disconnectUser(int fd, const std::string& reason) {
 }
 
 bool	MiniIRCd::readUser(int fd) {
-	char	buf[1024];
-	int		bytes_read = 0;
+	char	buf[1024] = {0};
+	int		bytes_read = 1;
 	std::string msg;
 
 	msg.reserve(1024);
 
-	while (msg.find("\r\n") == std::string::npos) {
-		bytes_read = recv(fd, buf, sizeof(buf), 0);
-		if (bytes_read <= 0)
-			break;
-
+	bytes_read = recv(fd, buf, sizeof(buf), 0);
+	if (bytes_read > 0)
 		msg.append(buf, bytes_read);
-	}
-
 	if (bytes_read <= 0) {
 		disconnectUser(fd);
 		return false;
 	}
+	if (msg == "\r\n")
+		return false;
 
 	command_without_ctrl_Ds(msg);
 
